@@ -1462,6 +1462,7 @@ function saveResume() {
 }
 function join(name) {
   goFullscreen();
+  keepScreenAwake();
   const clean = String(name || '').trim().slice(0, 20);
   if (!clean) { toast('Inserisci il tuo nome.'); return; }
   joinedName = clean;
@@ -1515,7 +1516,7 @@ document.addEventListener('visibilitychange', () => {
     pendingCelebrationId = null; // niente pernacchia retroattiva al ritorno
     cancelAnimations();
     if (state) render();
-  } else rejoinIfNeeded();
+  } else { rejoinIfNeeded(); keepScreenAwake(); }
 });
 window.addEventListener('pageshow', rejoinIfNeeded);
 window.addEventListener('online', rejoinIfNeeded);
@@ -1542,6 +1543,21 @@ document.getElementById('chatToggle').onclick = () => {
   document.getElementById('sidebar').classList.toggle('hidden');
 };
 document.getElementById('sidebarClose').onclick = () => setPanel(false);
+
+/* Schermo sempre acceso mentre si è al tavolo (Wake Lock): così non
+   si spegne in attesa del proprio turno. Il sistema lo rilascia se
+   l'app va in background: lo richiediamo al ritorno in primo piano.
+   Su browser senza supporto non succede nulla. */
+let wakeLock = null;
+async function keepScreenAwake() {
+  if (!('wakeLock' in navigator) || document.hidden) return;
+  if (wakeLock && !wakeLock.released) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch (e) { /* non concesso: pazienza */ }
+}
+document.addEventListener('pointerdown', keepScreenAwake);
 
 /* Schermo intero: i browser lo concedono solo dopo un tocco.
    Lo chiediamo entrando al tavolo e avviando la partita; su iPhone
