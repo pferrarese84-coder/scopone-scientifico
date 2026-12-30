@@ -134,7 +134,7 @@
 
   /*
    * Posizione delle pile sul tavolino Peroni dello sfondo.
-   * Lo sfondo (1600x894) è mostrato con background-size: cover e centrato:
+   * Lo sfondo (1600x894) è mostrato intero con background-size: contain e centrato:
    * ancorando le pile a coordinate dell'immagine sorgente restano sempre
    * sul piano bianco (x 425-1175, y 75-825 nell'immagine), mai sul
    * pavimento a graniglia, a qualsiasi dimensione della finestra.
@@ -230,13 +230,13 @@
 
   function pileAnchor(pos, wrapWidth, wrapHeight) {
     const point = PILE_SOURCE_POINTS[pos] || PILE_SOURCE_POINTS.seatSelf;
-    const scale = Math.max(wrapWidth / 1600, wrapHeight / 894);
+    const scale = Math.min(wrapWidth / 1600, wrapHeight / 894);
     const offsetX = (wrapWidth - 1600 * scale) / 2;
     const offsetY = (wrapHeight - 894 * scale) / 2;
     return {
       left: offsetX + point.x * scale,
       top: point.y === null ? null : offsetY + point.y * scale,
-      width: Math.min(54, Math.max(28, PILE_SOURCE_WIDTH * scale)),
+      width: Math.min(46, Math.max(24, PILE_SOURCE_WIDTH * scale)),
       scale,
     };
   }
