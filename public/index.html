@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Scopone Scientifico</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icona-app.jpg">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #fff; overflow: hidden;
+    background: linear-gradient(rgba(8,6,4,.10), rgba(5,4,2,.20)), url('/tavolo-ceffi.webp') center/cover no-repeat #2a1c10; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 10px; padding: 8px 14px; background: #ffb300; color: #111; font-weight: 700; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.secondary { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.3); }
+  button.selected { outline: 3px solid #fff; background: #ffd54f; }
+  input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.4); color: #fff; }
+
+  #rotate { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(20,6,6,.97); color: #ffd54f; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 20px; font-weight: 700; }
+  @media (orientation: portrait) { #rotate { display: flex; } }
+
+  /* Lobby sopra i brutti ceffi, come la Stoppa */
+  #joinOverlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(10,20,12,.28), rgba(0,0,0,.62)), url('/tavolo-ceffi.webp') center/cover no-repeat; }
+  .joinCard { background: rgba(14,28,19,.93); border: 2px solid #ffb300; border-radius: 18px; padding: 20px 28px; text-align: center; max-width: 92vw; box-shadow: 0 12px 40px rgba(0,0,0,.65); }
+  .joinCard h1 { margin: 0 0 4px; font-size: 30px; color: #ffd54f; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+  .joinCard p { margin: 4px 0 14px; opacity: .94; }
+  .joinCard .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  #quickJoin { font-size: 18px; padding: 12px 22px; }
+  /* Scelta del posto per chi entra: i 4 posti intorno al tavolino,
+     compagno di fronte, avversari ai lati. */
+  #seatChoiceOverlay { position: fixed; inset: 0; z-index: 48; display: none; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(10,20,12,.30), rgba(0,0,0,.66)); }
+  .seatChoiceCard { background: rgba(14,28,19,.95); border: 2px solid #ffb300; border-radius: 18px;
+    padding: 12px 18px 14px; text-align: center; max-width: 96vw; max-height: 96dvh; overflow-y: auto;
+    box-shadow: 0 12px 40px rgba(0,0,0,.65); }
+  .seatChoiceCard h2 { margin: 0 0 2px; font-size: 24px; color: #ffd54f; }
+  .seatChoiceCard p { margin: 2px 0 8px; font-size: 14px; opacity: .95; }
+  .seatMap { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: auto auto auto;
+    gap: 7px; align-items: stretch; justify-items: center; }
+  .seatChoiceBtn { width: min(250px, 38vw); min-height: 58px; padding: 7px 10px; border-radius: 13px;
+    background: rgba(255,255,255,.13); color: #fff; border: 2px solid rgba(255,255,255,.35);
+    font-weight: 600; line-height: 1.25; }
+  .seatChoiceBtn b { font-size: 16px; }
+  .seatChoiceBtn small { display: block; font-weight: 600; opacity: .92; font-size: 12px; }
+  .seatChoiceBtn.team0 { border-bottom: 6px solid #4ea3ff; }
+  .seatChoiceBtn.team1 { border-bottom: 6px solid #ff7a59; }
+  .seatChoiceBtn:not(:disabled):hover, .seatChoiceBtn:not(:disabled):active { background: #ffb300; color: #111; }
+  .seatChoiceBtn:disabled { opacity: .55; }
+  .seatMap .posTop { grid-column: 2; grid-row: 1; }
+  .seatMap .posLeft { grid-column: 1; grid-row: 2; }
+  .seatMap .posRight { grid-column: 3; grid-row: 2; }
+  .seatMap .posBottom { grid-column: 2; grid-row: 3; }
+  .seatMapCenter { grid-column: 2; grid-row: 2; align-self: center; text-align: center;
+    font-weight: 800; color: #ffd54f; font-size: 14px; padding: 4px 2px; white-space: pre-line; }
+  .seatChoiceCard .btnRow { display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+  @media (max-height: 430px) {
+    .seatChoiceCard { padding: 8px 14px 10px; }
+    .seatChoiceCard h2 { font-size: 20px; }
+    .seatChoiceBtn { min-height: 48px; padding: 5px 8px; }
+    .seatChoiceBtn b { font-size: 14.5px; }
+  }
+
+  #app { display: flex; flex-direction: column; height: 100dvh; }
+  header { display: flex; align-items: center; gap: 6px; padding: 5px 8px; font-size: 13px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap;
+    background: linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.12)); }
+  header .title { font-weight: 800; color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,.85); font-size: 15px; }
+  .badge { display: inline-block; background: #ffb300; color: #111; font-weight: 800; padding: 3px 9px; border-radius: 7px; font-size: 12.5px; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
+  .badge.team0 { background: #4ea3ff; color: #fff; } .badge.team1 { background: #ff7a59; color: #fff; }
+  header .spacer { flex: 1; }
+  header button { padding: 5px 10px; font-size: 12.5px; background: rgba(20,28,22,.82); color: #fff; border: 1px solid rgba(255,255,255,.35); }
+  #turnInfo { font-weight: 800; text-shadow: 0 2px 5px rgba(0,0,0,.9); }
+
+  main { flex: 1; display: flex; min-height: 0; }
+  /* Il tavolino Peroni dei ceffi è il tavolo di gioco: carte al centro,
+     ceffi e birre ai bordi senza coprire mano e interazioni. */
+  #tableWrap { flex: 1; position: relative; min-width: 0;
+    background: linear-gradient(rgba(8,6,4,.06), rgba(5,4,2,.14)), url('/tavolo-ceffi.webp') center/cover no-repeat; }
+  #sidebar { width: 244px; background: rgba(12,22,16,.92); border-left: 2px solid rgba(255,179,0,.55); display: flex; flex-direction: column; min-height: 0; }
+  #sidebar.hidden { display: none; }
+  #panel { padding: 8px 10px; overflow-y: auto; }
+  #panel h3 { margin: 6px 0; font-size: 15px; color: #ffd54f; }
+  #panel .btnRow { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  #panel button { padding: 7px 10px; font-size: 13.5px; }
+  .seatLine { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 8px; background: rgba(255,255,255,.07); margin: 4px 0; font-size: 13px; }
+  .seatLine .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .dot.team0 { background: #4ea3ff; } .dot.team1 { background: #ff7a59; }
+  #chatBox { border-top: 1px solid rgba(255,255,255,.18); display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  #chatLog, #moveLog { overflow-y: auto; padding: 6px 10px; font-size: 13px; line-height: 1.45; }
+  #chatLog { flex: 1; min-height: 40px; }
+  #moveLog { max-height: 26%; border-top: 1px dashed rgba(255,255,255,.2); opacity: .94; }
+  #chatRow { display: flex; gap: 6px; padding: 6px; }
+  #chatInput { flex: 1; min-width: 0; padding: 8px; }
+  .chatName { font-weight: 700; color: #ffd54f; }
+
+  /* Riquadri giocatori stile Stoppa: badge iniziale, nome su una riga
+     (troncato con puntini), punti coppia in giallo a destra, fumetto. */
+  .seatBadge { position: absolute; z-index: 5; width: 208px; max-width: 36%;
+    background: rgba(14,24,17,.92); border: 2px solid rgba(255,255,255,.20); border-radius: 12px;
+    padding: 7px 10px; text-align: left; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.55);
+    transition: box-shadow .25s, border-color .25s; }
+  .seatBadge.turn { border-color: #ffd54f; box-shadow: 0 0 16px rgba(255,213,79,.75); }
+  .seatBadge.team0 { border-bottom: 5px solid #4ea3ff; } .seatBadge.team1 { border-bottom: 5px solid #ff7a59; }
+  .seatBadge.away { opacity: .72; filter: grayscale(.45); }
+  .seatHead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .seatAvatar { width: 32px; height: 32px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 15px; color: #fff; border: 2px solid rgba(255,255,255,.7); text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .seatNameWrap { flex: 1; min-width: 0; }
+  .seatName { font-weight: 800; font-size: 14.5px; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seatSub { font-size: 11px; opacity: .85; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seatPoints { margin-left: auto; flex: 0 0 auto; text-align: right; font-weight: 800; color: #ffd54f; font-size: 17px; line-height: 1.05; white-space: nowrap; }
+  .seatPoints small { display: block; color: #fff; opacity: .8; font-weight: 600; font-size: 9.5px; white-space: nowrap; }
+  .dealerBadge { position: absolute; top: -9px; right: -9px; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; color: #b71c1c; font-weight: 900; display: flex; align-items: center; justify-content: center;
+    border: 2px solid #b71c1c; font-size: 13px; z-index: 3; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .seatBacks { margin-top: 5px; display: flex; align-items: center; gap: 2px; min-height: 26px; }
+  .cardBack { width: 17px; height: 26px; border-radius: 3px; flex: none;
+    background-color: #8e1c1c;
+    background-image: url('/carte-webp/retro.webp'), repeating-linear-gradient(45deg, #8e1c1c, #8e1c1c 4px, #b72828 4px, #b72828 8px);
+    background-size: cover, auto; background-position: center;
+    border: 1px solid #f5e6c8; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+  .backsCount { font-size: 11.5px; opacity: .9; margin-left: 4px; white-space: nowrap; }
+  .actionPill { position: relative; display: inline-block; margin-top: 9px; padding: 4px 11px 4px 9px; border-radius: 12px;
+    font-size: 12px; font-weight: 800; color: #263238; background: #fffde7; border: 2px solid #ffb300;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 3px 8px rgba(0,0,0,.45); }
+  .actionPill::before { content: ''; position: absolute; top: -8px; left: 16px; width: 12px; height: 12px;
+    background: #fffde7; border-left: 2px solid #ffb300; border-top: 2px solid #ffb300;
+    transform: rotate(45deg); border-radius: 2px 0 0 0; }
+  .actionPill.capture { border-color: #1565c0; color: #0d47a1; }
+  .actionPill.capture::before { border-color: #1565c0; }
+  .actionPill.scopa { border-color: #2e7d32; color: #1b5e20; background: #e8f5e9; }
+  .actionPill.scopa::before { border-color: #2e7d32; background: #e8f5e9; }
+  @keyframes bubblePop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+  .actionPill.pop { animation: bubblePop .32s ease-out; transform-origin: 20px 0; }
+  #seatTop { top: 8px; left: 50%; transform: translateX(-50%); width: 238px; }
+  #seatLeft { left: 8px; top: 30%; }
+  #seatRight { right: 8px; top: 30%; }
+  #seatSelf { left: 8px; bottom: 8px; width: 200px; }
+  #seatSelf .seatBacks { display: none; }
+
+  #center { position: absolute; inset: 20% 23% 31% 23%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  #tableCards { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-content: center; min-height: 70px; }
+  /* Pila fisica delle carte prese, alla destra del giocatore designato
+     della coppia (posto 3 per la coppia 1+3, posto 2 per la coppia 2+4;
+     a schermo ruota con il punto di vista). Nessun numero scritto:
+     lo spessore cresce con le carte prese. La carta-scopa sta
+     semi-nascosta sotto la pila, rivolta verso il giocatore opposto
+     rispetto a chi tiene il mazzetto, con una parte scoperta che sporge. */
+  .capturePile { position: absolute; z-index: 4; width: min(54px, 13.5dvh); aspect-ratio: 440/727;
+    pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,.55)); }
+  .capturePile.empty { opacity: 0; }
+  /* Posizioni di riserva sul piano bianco del tavolino: il JS le raffina
+     ancorandole alle coordinate dello sfondo (pileAnchor), così le pile
+     stanno sempre sul tavolino e mai sul pavimento o sulle birre. */
+  .capturePile[data-pos="seatSelf"] { left: 28%; bottom: 18%; }
+  .capturePile[data-pos="seatTop"] { left: 24%; top: 13%; }
+  .capturePile[data-pos="seatLeft"] { left: 24%; top: 42%; }
+  /* Bot 2 (est): pila alla sua destra, cioè in alto vicino al margine
+     destro del tavolino, sopra la birra senza coprirla. */
+  .capturePile[data-pos="seatRight"] { left: 68%; top: 17%; }
+  .pileLayer { position: absolute; inset: 0; border-radius: 6px; border: 1.5px solid #f5e6c8;
+    background-color: #8e1c1c;
+    background-image: url('/carte-webp/retro.webp'), repeating-linear-gradient(45deg, #8e1c1c, #8e1c1c 4px, #b72828 4px, #b72828 8px);
+    background-size: cover, auto; background-position: center;
+    box-shadow: 0 2px 3px rgba(0,0,0,.45); }
+  .capturePile.team0 .pileLayer:last-child { border-bottom: 5px solid #4ea3ff; }
+  .capturePile.team1 .pileLayer:last-child { border-bottom: 5px solid #ff7a59; }
+  /* Carte-scopa grandi (112% della pila) e ben sporgenti, con bordo e
+     ombra marcati per staccarle dal piano bianco del tavolino. */
+  .scopaMarker { position: absolute; z-index: 0; width: 112%; aspect-ratio: 440/727; height: auto;
+    left: 50%; top: 50%; border-radius: 6px; border: 2px solid #8a6d3b;
+    box-shadow: 0 8px 16px rgba(0,0,0,.65); background: #fbf5e4;
+    transform-origin: center;
+    transform: translate(calc(-50% + var(--mx, 30px)), calc(-50% + var(--my, 8px)))
+      rotate(var(--rot, 84deg)); }
+  @keyframes pileGrow { 0% { scale: 1.14; } 100% { scale: 1; } }
+  .capturePile.grow { animation: pileGrow .38s ease-out; }
+  .cardImg { height: min(88px, 21dvh); aspect-ratio: 440/727; object-fit: cover; border-radius: 7px; box-shadow: 0 3px 8px rgba(0,0,0,.55); background: #fbf5e4; border: 1.5px solid #cbb894; }
+  .cardImg.highlight { outline: 4px solid #ffd54f; transform: translateY(-6px); }
+  .cardFallback { display: flex; align-items: center; justify-content: center; text-align: center; color: #263238;
+    font-weight: 800; font-size: 12px; padding: 4px; }
+
+  #actionBar { position: absolute; left: 50%; transform: translateX(-50%); bottom: min(132px, 31dvh); z-index: 8; display: none; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 94%;
+    background: rgba(14,24,17,.94); border: 1.5px solid #ffb300; border-radius: 14px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+  #actionBar.show { display: flex; }
+  #actionBar .hint { width: 100%; text-align: center; font-size: 13.5px; }
+
+  #hand { position: absolute; left: 50%; transform: translateX(-50%); bottom: 6px; z-index: 6; display: flex; max-width: 97%; }
+  #hand button { padding: 0; background: none; border-radius: 8px; transition: transform .12s; position: relative; }
+  #hand button + button { margin-left: -9px; }
+  #hand .cardImg { height: min(116px, 28dvh); display: block; }
+  #hand button.selectedCard { transform: translateY(-16px); z-index: 3; }
+  #hand button.selectedCard .cardImg { outline: 4px solid #ffd54f; }
+  #hand button:not(:disabled):hover { transform: translateY(-8px); z-index: 2; }
+  @media (max-height: 430px) {
+    header { font-size: 12px; padding: 3px 6px; }
+    header .title { font-size: 13px; }
+    #sidebar { width: 218px; }
+    .seatBadge { width: 186px; padding: 5px 8px; }
+    #seatTop { width: 214px; } #seatSelf { width: 182px; }
+    .seatAvatar { width: 27px; height: 27px; font-size: 13px; }
+    .seatName { font-size: 13px; } .seatPoints { font-size: 15px; }
+    .cardBack { width: 14px; height: 22px; } .seatBacks { min-height: 22px; }
+    #center { inset: 19% 22% 30% 22%; }
+    #seatTop { width: 202px; }
+    .capturePile { width: min(48px, 12.5dvh); }
+    /* Su telefono la pila in basso sta sopra la mano da 10 carte. */
+    .capturePile[data-pos="seatSelf"] { bottom: 32.5%; }
+  }
+
+  /* Animazioni carte: overlay che non blocca mai i tocchi. */
+  #animLayer { position: fixed; inset: 0; z-index: 39; pointer-events: none; overflow: hidden; }
+  .flyCard { position: fixed; pointer-events: none; border-radius: 7px; will-change: transform, opacity;
+    box-shadow: 0 14px 28px rgba(0,0,0,.65); background: #fbf5e4; border: 1.5px solid #cbb894; }
+  .flyCard img, .flyCard .cardFallback { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 6px; }
+  .flyCard.back { background-color: #8e1c1c; border-color: #f5e6c8;
+    background-image: url('/carte-webp/retro.webp'), repeating-linear-gradient(45deg, #8e1c1c, #8e1c1c 4px, #b72828 4px, #b72828 8px);
+    background-size: cover, auto; background-position: center; }
+  .animHidden { visibility: hidden !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .actionPill.pop, #scopaBanner div { animation: none; }
+    #hand button, .seatBadge { transition: none; }
+  }
+
+  #scopaBanner { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; pointer-events: none; }
+  #scopaBanner div { font-size: 64px; font-weight: 900; color: #ffd54f; text-shadow: 0 4px 0 #8a5a00, 0 8px 26px rgba(0,0,0,.85); animation: pop .5s ease; text-align: center; }
+  @keyframes pop { from { transform: scale(.4) rotate(-6deg); opacity: 0; } to { transform: scale(1) rotate(-3deg); opacity: 1; } }
+
+  /* Celebrazione di fine partita: banner con coppa sopra il riepilogo
+     (che resta consultabile appena il banner svanisce) e coriandoli.
+     pointer-events:none: non blocca mai i pulsanti del riepilogo. */
+  #celebrationOverlay { position: fixed; inset: 0; z-index: 47; display: none;
+    align-items: flex-start; justify-content: center; pointer-events: none; overflow: hidden; }
+  #celebrationOverlay.show { display: flex; }
+  #celebrationBanner { margin-top: 7dvh; text-align: center; max-width: 94vw;
+    background: rgba(14,32,20,.94); border: 3px solid #ffd54f; border-radius: 20px;
+    padding: 16px 34px 14px; box-shadow: 0 18px 50px rgba(0,0,0,.7);
+    animation: celebrationPop .55s ease; }
+  #celebrationBanner .cup { font-size: 54px; line-height: 1; }
+  #celebrationBanner .winners { font-size: clamp(26px, 5.2vw, 44px); font-weight: 900; color: #ffd54f;
+    text-shadow: 0 3px 0 #8a5a00, 0 6px 22px rgba(0,0,0,.85); line-height: 1.12; }
+  #celebrationBanner .finalScore { font-size: clamp(17px, 3vw, 24px); font-weight: 800; margin-top: 4px; }
+  #celebrationBanner .taunt { font-size: clamp(14px, 2.4vw, 19px); margin-top: 6px; opacity: .96; }
+  @keyframes celebrationPop {
+    0% { transform: scale(.45) rotate(-5deg); opacity: 0; }
+    60% { transform: scale(1.07) rotate(1.5deg); opacity: 1; }
+    100% { transform: scale(1) rotate(-1deg); opacity: 1; }
+  }
+  #celebrationOverlay.fading #celebrationBanner { opacity: 0; transition: opacity .6s ease; }
+  .confettiPiece { position: absolute; top: -4dvh; width: 10px; height: 16px; border-radius: 2px;
+    opacity: 0; animation: confettiFall linear forwards; will-change: transform, opacity; }
+  @keyframes confettiFall {
+    0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translate3d(var(--drift, 0px), 112dvh, 0) rotate(var(--spin, 540deg)); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #celebrationBanner { animation: none; }
+    .confettiPiece { display: none; }
+  }
+  @media (max-height: 430px) {
+    #celebrationBanner { margin-top: 4dvh; padding: 10px 24px 9px; }
+    #celebrationBanner .cup { font-size: 36px; }
+  }
+
+  #summaryOverlay, #rulesOverlay { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.62); }
+  .summaryCard { background: rgba(14,32,20,.97); border: 2px solid #ffb300; border-radius: 16px; padding: 14px 20px; max-width: 94vw; max-height: 94dvh; overflow-y: auto; }
+  .summaryCard h2 { margin: 2px 0 8px; color: #ffd54f; text-align: center; font-size: 22px; }
+  .summaryCard table { border-collapse: collapse; margin: 0 auto; font-size: 14.5px; }
+  .summaryCard th, .summaryCard td { padding: 4px 12px; text-align: center; border-bottom: 1px solid rgba(255,255,255,.16); }
+  .summaryCard td:first-child { text-align: left; }
+  .summaryCard .btnRow { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .summaryCard .rulesText { font-size: 14px; line-height: 1.5; max-width: 560px; }
+  .primieraDetail { font-size: 12.5px; opacity: .9; text-align: center; margin-top: 6px; }
+
+  #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 55; background: rgba(0,0,0,.88); border: 1.5px solid #ff7a59; color: #fff; border-radius: 12px; padding: 9px 16px; display: none; max-width: 92vw; text-align: center; }
+</style>
+</head>
+<body>
+<div id="rotate"><div>🔄<br><b>Ruota il telefono in orizzontale</b><br>Lo Scopone si gioca in landscape, come la Stoppa.</div></div>
+
+<div id="joinOverlay">
+  <div class="joinCard">
+    <h1>🃏 Scopone Scientifico</h1>
+    <p>4 giocatori a coppie · partita a 11 o 21 punti<br>La scopa all’ultima giocata vale! 😊<br>Entrando <b>scegli tu il posto</b> dove sederti.</p>
+    <div class="row" id="quickRow" style="display:none; margin-bottom:10px;">
+      <button id="quickJoin"></button>
+    </div>
+    <div class="row">
+      <input id="nameInput" maxlength="20" placeholder="Il tuo nome" autocomplete="off">
+      <button id="joinBtn">Entra al tavolo</button>
+    </div>
+  </div>
+</div>
+
+<div id="seatChoiceOverlay"><div class="seatChoiceCard" id="seatChoiceCard"></div></div>
+
+<div id="app">
+  <header>
+    <span class="title">🃏 Scopone Scientifico</span>
+    <span class="badge">Tavolo unico</span>
+    <span class="badge" id="targetInfo"></span>
+    <span class="badge team0" id="score0"></span>
+    <span class="badge team1" id="score1"></span>
+    <span class="spacer"></span>
+    <span id="turnInfo"></span>
+    <button id="chatToggle" title="Mostra/nascondi pannello e chat">💬 Chat</button>
+    <button id="soundBtn" title="Suoni on/off">🔊 Audio</button>
+    <button id="rulesBtn" title="Regole">? Regole</button>
+  </header>
+  <main>
+    <section id="tableWrap">
+      <div class="seatBadge" id="seatTop"></div>
+      <div class="seatBadge" id="seatLeft"></div>
+      <div class="seatBadge" id="seatRight"></div>
+      <div class="seatBadge" id="seatSelf"></div>
+      <div class="capturePile empty" id="pileTeam0" aria-label="Pila delle carte prese"></div>
+      <div class="capturePile empty" id="pileTeam1" aria-label="Pila delle carte prese"></div>
+      <div id="center">
+        <div id="tableCards"></div>
+      </div>
+      <div id="actionBar"></div>
+      <div id="hand"></div>
+    </section>
+    <aside id="sidebar">
+      <div id="panel"></div>
+      <div id="chatBox">
+        <div id="chatLog"></div>
+        <div id="moveLog"></div>
+        <div id="chatRow">
+          <input id="chatInput" maxlength="200" placeholder="Scrivi in chat…" autocomplete="off">
+          <button id="chatSend">Invia</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div id="animLayer"></div>
+<div id="scopaBanner"><div>SCOPA! 🎉</div></div>
+<div id="celebrationOverlay"><div id="celebrationBanner"></div></div>
+<div id="summaryOverlay"><div class="summaryCard" id="summaryCard"></div></div>
+<div id="rulesOverlay"><div class="summaryCard">
+  <h2>Regole dello Scopone</h2>
+  <div class="rulesText">
+    4 giocatori a coppie (compagno di fronte), 10 carte a testa, tavolo vuoto all’inizio.
+    Valori: Asso=1, 2–7 numerico, Fante=8, Cavallo=9, Re=10.
+    <b>Presa obbligatoria</b> se possibile; la carta uguale ha precedenza sulla somma.
+    <b>Scopa</b> quando svuoti il tavolo, <b>anche all’ultima giocata</b>: vale 1 punto 😊.
+    A fine mano le carte rimaste vanno alla coppia dell’ultima presa.
+    Punti: carte, denari, settebello, primiera e scope.
+    Niente napola, niente re bello, niente asso piglia tutto.
+    Vince chi arriva a 11 o 21 punti (scelti in lobby) ed è avanti.
+    A fine partita: celebrazione con coppa e coriandoli, una pernacchia
+    per la coppia perdente 💨 e possibilità di <b>rivincita subito</b>
+    (stessi posti e stessi punti) o nuova partita in lobby.
+  </div>
+  <div class="btnRow"><button id="rulesClose">Chiudi</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/animation-logic.js"></script>
+<script>
+'use strict';
+const socket = io();
+let state = null;
+let joinedName = null;
+let seatChoiceDismissed = false; // scelta posto messa da parte per guardare il tavolo
+let selectedCardId = null;
+let lastSeenPlaySeq = null;
+let dismissedSummaryKey = null;
+let summaryHold = false; // riepilogo in attesa che finisca il volo del residuo
+// Pila mostrata a schermo: durante il volo di una presa resta quella di
+// prima e cresce solo all'atterraggio delle carte sulla pila.
+let displayedPileCounts = null;
+let displayedScopaCards = null;
+let pileHold = false;
+let soundOn = localStorage.getItem('scopone-sound') !== 'off';
+const sounds = {
+  carta: new Audio('/carta.mp3'),
+  incassa: new Audio('/incassa.mp3'),
+  // Pernacchia di fine partita (sfottò per la coppia perdente), caricata
+  // da Pasquale: suona una sola volta alla celebrazione, se Audio è on.
+  pernacchia: new Audio('/pernacchia.mp3'),
+};
+// Celebrazione fine partita: pending = id da celebrare appena il
+// riepilogo è visibile; celebrated = id già celebrato (mai due volte,
+// mai retroattiva al rientro a partita già finita).
+let pendingCelebrationId = null;
+let celebratedId = 0;
+let celebrationTimers = [];
+function playSound(name) {
+  if (!soundOn) return;
+  const a = sounds[name];
+  if (!a) return;
+  try { a.currentTime = 0; a.play().catch(() => {}); } catch (e) { /* audio non disponibile */ }
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+}
+/* Carta WebP leggera (come la Stoppa); se manca, fallback JPG se presente,
+   altrimenti etichetta testuale con il nome della carta. */
+function cardImg(card, cls) {
+  const img = el('img', cls || 'cardImg');
+  img.alt = card.name; img.title = card.name;
+  img.dataset.cardId = card.id;
+  img.src = card.img;
+  img.onerror = () => {
+    if (card.imgFallback && img.src.indexOf(card.imgFallback) === -1) {
+      img.src = card.imgFallback;
+    } else {
+      const fb = el('div', (cls || 'cardImg') + ' cardFallback', card.name);
+      img.replaceWith(fb);
+    }
+  };
+  return img;
+}
+/* Preload delle 41 carte WebP in lobby: in partita compaiono subito. */
+(function preloadCards() {
+  const ranks = ['Asso','Due','Tre','Quattro','Cinque','Sei','Sette','Otto','Nove','Dieci'];
+  const suits = ['denari','coppe','spade','bastoni'];
+  const urls = ['/carte-webp/retro.webp', '/tavolo-ceffi.webp'];
+  for (const r of ranks) for (const su of suits) urls.push('/carte-webp/' + r + '_di_' + su + '.webp');
+  for (const u of urls) { const i = new Image(); i.src = u; }
+})();
+const AVATAR_COLORS = ['#1565c0', '#c62828', '#2e7d32', '#6a1b9a'];
+
+function emitAck(event, payload) {
+  socket.emit(event, payload, (res) => {
+    if (res && res.ok === false) toast(res.error || 'Operazione non riuscita.');
+  });
+}
+
+/* Stessa logica di presa del server (il server resta l'autorità e valida). */
+function captureOptions(card, table) {
+  const equals = table.filter((c) => c.value === card.value);
+  if (equals.length) return equals.map((c) => [c]);
+  const options = [];
+  const cards = table.slice().sort((a, b) => a.value - b.value);
+  const chosen = [];
+  (function search(start, sum) {
+    if (sum === card.value) { if (chosen.length >= 2) options.push(chosen.slice()); return; }
+    if (sum > card.value) return;
+    for (let i = start; i < cards.length; i++) {
+      if (sum + cards[i].value > card.value) break;
+      chosen.push(cards[i]); search(i + 1, sum + cards[i].value); chosen.pop();
+    }
+  })(0, 0);
+  return options;
+}
+
+const teamName = (t) => state.seats.filter((s, i) => i % 2 === t)
+  .map((s) => (s ? s.name : '…')).join(' + ');
+
+const lastBubbleSeq = {};
+function renderSeatBadge(node, seatIdx, label) {
+  node.textContent = '';
+  const s = state.seats[seatIdx];
+  node.className = 'seatBadge' + (s ? ' team' + s.team : '')
+    + (state.turn === seatIdx ? ' turn' : '')
+    + (s && !s.connected ? ' away' : '');
+  node.id = node.dataset.pos;
+  if (!s) {
+    const head = el('div', 'seatHead');
+    const av = el('div', 'seatAvatar', '?'); av.style.background = '#555';
+    const wrap = el('div', 'seatNameWrap');
+    wrap.append(el('div', 'seatName', 'Posto libero'), el('div', 'seatSub', label));
+    head.append(av, wrap);
+    node.append(head);
+    return;
+  }
+  if (state.dealer === seatIdx && state.phase !== 'lobby') {
+    node.append(el('div', 'dealerBadge', 'M'));
+  }
+  const head = el('div', 'seatHead');
+  const av = el('div', 'seatAvatar', s.name.trim().charAt(0).toUpperCase() || '?');
+  av.style.background = AVATAR_COLORS[seatIdx % 4];
+  const wrap = el('div', 'seatNameWrap');
+  const nameEl = el('div', 'seatName', s.name + (s.isHost ? ' ⭐' : ''));
+  nameEl.title = s.name;
+  let sub = (s.isBot ? 'Bot' : 'Giocatore') + ' · ' + label;
+  if (!s.connected) sub += ' · in background';
+  if (state.turn === seatIdx) sub += seatIdx === state.yourSeat ? ' · tocca a te!' : ' · suo turno';
+  wrap.append(nameEl, el('div', 'seatSub', sub));
+  // Al posto delle fiches: punti della coppia e scope. Quante carte ha
+  // preso la coppia NON si scrive durante la mano: si vede solo dalla
+  // pila fisica e si scopre nel riepilogo finale.
+  const points = el('div', 'seatPoints', String(state.scores[s.team]));
+  points.title = 'Punti della coppia';
+  points.append(el('small', null, 'punti coppia'));
+  points.append(el('small', null, 'scope ' + state.scope[s.team]));
+  head.append(av, wrap, points);
+  node.append(head);
+
+  if (state.phase !== 'lobby') {
+    const backs = el('div', 'seatBacks');
+    const shown = Math.min(s.handCount, 10);
+    for (let i = 0; i < shown; i++) backs.append(el('span', 'cardBack'));
+    backs.append(el('span', 'backsCount', '(' + s.handCount + ' carte)'));
+    node.append(backs);
+  }
+
+  // Fumetto ultima azione (stile Stoppa): resta finché non tocca di nuovo a lui.
+  const action = state.lastActions && state.lastActions[seatIdx];
+  if (action && state.phase !== 'lobby') {
+    const pill = el('div', 'actionPill'
+      + (action.scopa ? ' scopa' : action.captured ? ' capture' : '')
+      + (lastBubbleSeq[seatIdx] !== action.seq ? ' pop' : ''), action.text);
+    pill.title = action.text;
+    lastBubbleSeq[seatIdx] = action.seq;
+    node.append(pill);
+  }
+}
+
+/* Schermata di scelta del posto per il nuovo umano (anche da invito
+   WhatsApp): i 4 posti intorno al tavolino, con chi c'è seduto e il
+   compagno di fronte. Liberi e Bot si possono toccare, gli umani no. */
+function renderSeatChoice() {
+  const overlay = document.getElementById('seatChoiceOverlay');
+  const card = document.getElementById('seatChoiceCard');
+  if (!state.waiting) { overlay.style.display = 'none'; seatChoiceDismissed = false; return; }
+  if (seatChoiceDismissed) { overlay.style.display = 'none'; return; }
+  overlay.style.display = 'flex';
+  card.textContent = '';
+  card.append(el('h2', null, '🪑 Scegli il tuo posto, ' + state.waiting.name));
+  if (state.waiting.tableFull) {
+    card.append(el('p', null, 'Tavolo completo: tutti i posti sono di giocatori umani. '
+      + 'Puoi seguire la partita e scrivere in chat; se si libera un posto o entra un Bot, potrai sederti.'));
+  } else {
+    card.append(el('p', null, 'Tocca un posto libero o il posto di un Bot. '
+      + 'Il tuo compagno sarà il giocatore di fronte a te; ai lati avrai gli avversari.'));
+  }
+  const nameOf = (i) => {
+    const s = state.seats[i];
+    if (!s) return 'libero';
+    return s.name + (s.isBot ? ' 🤖' : '') + (s.connected ? '' : ' (in background)');
+  };
+  const map = el('div', 'seatMap');
+  // Posto 3 in alto, 4 a sinistra, 2 a destra, 1 in basso: le coppie
+  // 1+3 e 2+4 si fronteggiano, come al tavolo vero.
+  const positions = [
+    [2, 'posTop'], [3, 'posLeft'], [1, 'posRight'], [0, 'posBottom'],
+  ];
+  for (const [i, pos] of positions) {
+    const s = state.seats[i];
+    const selectable = !s || s.isBot;
+    const b = el('button', 'seatChoiceBtn team' + (i % 2) + ' ' + pos);
+    const title = el('b', null, 'Posto ' + (i + 1) + ' · ' + nameOf(i));
+    b.append(title);
+    b.append(el('small', null, 'Compagno di fronte: ' + nameOf((i + 2) % 4)));
+    b.append(el('small', null, selectable
+      ? (s ? 'Tocca per prendere il posto del Bot' : 'Tocca per sederti qui')
+      : 'Occupato da un giocatore umano'));
+    b.disabled = !selectable;
+    b.onclick = () => emitAck('chooseSeat', { seat: i });
+    map.append(b);
+  }
+  map.append(el('div', 'seatMapCenter', '🍺\nTavolino\nPeroni'));
+  card.append(map);
+  const row = el('div', 'btnRow');
+  const watch = el('button', 'secondary', 'Guarda il tavolo');
+  watch.onclick = () => { seatChoiceDismissed = true; render(); };
+  row.append(watch);
+  card.append(row);
+}
+
+function renderPanel() {
+  const panel = document.getElementById('panel');
+  panel.textContent = '';
+  const me = state.yourSeat;
+  const isHost = me !== null && me === state.hostSeat;
+
+  if (state.waiting) {
+    panel.append(el('h3', null, 'Scegli il tuo posto'));
+    if (state.waiting.tableFull) {
+      panel.append(el('div', null, 'Tavolo completo: tutti i posti sono di giocatori umani. '
+        + 'Puoi seguire la partita e scrivere in chat; se si libera un posto o entra un Bot potrai sederti.'));
+    } else {
+      panel.append(el('div', null, 'Tocca un posto libero o il posto di un Bot: '
+        + 'il compagno è il giocatore di fronte a te.'));
+      const row = el('div', 'btnRow');
+      const open = el('button', null, '🪑 Scegli il posto');
+      open.onclick = () => { seatChoiceDismissed = false; render(); };
+      row.append(open);
+      panel.append(row);
+    }
+  }
+
+  if (state.phase === 'lobby') {
+    panel.append(el('h3', null, 'Lobby — partita a quanti punti?'));
+    const row = el('div', 'btnRow');
+    for (const t of [11, 21]) {
+      const b = el('button', state.target === t ? 'selected' : 'secondary', t + ' punti');
+      b.disabled = !isHost;
+      b.onclick = () => emitAck('setTarget', { target: t });
+      row.append(b);
+    }
+    panel.append(row);
+    if (!isHost && me !== null) panel.append(el('div', null, 'I punti li sceglie il primo umano ⭐.'));
+    panel.append(el('div', null, 'Posti 1+3 contro 2+4 (compagno di fronte). In lobby puoi spostarti su un posto libero o scambiarti con un Bot.'));
+  }
+
+  panel.append(el('h3', null, 'Giocatori'));
+  state.seats.forEach((s, i) => {
+    const line = el('div', 'seatLine');
+    line.append(el('span', 'dot team' + (i % 2)));
+    const grow = el('span', 'grow');
+    grow.textContent = 'Posto ' + (i + 1) + ': ' + (s ? s.name + (s.isBot ? ' 🤖' : '') + (s.isHost ? ' ⭐' : '') + (s.connected ? '' : ' (disconnesso)') : 'libero');
+    line.append(grow);
+    if (state.waiting && (!s || s.isBot)) {
+      const b = el('button', null, 'Siediti qui');
+      b.onclick = () => emitAck('chooseSeat', { seat: i });
+      line.append(b);
+    }
+    if (state.phase === 'lobby' && me !== null && i !== me && !s) {
+      const b = el('button', 'secondary', 'Siediti qui');
+      b.onclick = () => emitAck('changeSeat', { seat: i });
+      line.append(b);
+    }
+    if (state.phase === 'lobby' && me !== null && i !== me && s && s.isBot) {
+      const b = el('button', 'secondary', 'Scambia col Bot');
+      b.onclick = () => emitAck('changeSeat', { seat: i });
+      line.append(b);
+    }
+    if (state.phase === 'lobby' && isHost && s && s.isBot) {
+      const b = el('button', 'secondary', 'Rimuovi');
+      b.onclick = () => emitAck('removeBot', { seat: i });
+      line.append(b);
+    }
+    if (me !== null && s && !s.isBot && !s.connected) {
+      const b = el('button', null, 'Sostituisci con Bot');
+      b.onclick = () => emitAck('replaceDisconnected', { seat: i });
+      line.append(b);
+    }
+    panel.append(line);
+  });
+
+  if (me !== null || state.waiting) {
+    const row = el('div', 'btnRow');
+    const change = el('button', 'secondary', 'Cambia nome / esci');
+    change.title = 'Dimentica il rientro automatico su questo telefono';
+    change.onclick = () => {
+      try {
+        localStorage.removeItem(RESUME_KEY);
+        localStorage.removeItem('scopone-name');
+      } catch (e) { /* storage non disponibile */ }
+      location.reload();
+    };
+    row.append(change);
+    panel.append(row);
+  }
+
+  if (state.phase === 'lobby' && isHost) {
+    const row = el('div', 'btnRow');
+    const addBot = el('button', 'secondary', '➕ Aggiungi Bot');
+    addBot.disabled = state.seats.every((s) => s !== null);
+    addBot.onclick = () => emitAck('addBot', null);
+    row.append(addBot);
+    const share = el('button', 'secondary', 'Condividi su WhatsApp');
+    share.onclick = () => {
+      const text = '🃏 Partita a Scopone Scientifico! Entra al tavolo: ' + location.href;
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    };
+    row.append(share);
+    const start = el('button', null, '▶ Avvia partita a ' + state.target);
+    start.disabled = state.seats.some((s) => s === null);
+    start.onclick = () => emitAck('startMatch', null);
+    row.append(start);
+    panel.append(row);
+    if (state.seats.some((s) => s === null)) {
+      panel.append(el('div', null, 'Per iniziare servono 4 posti pieni: invita amici o aggiungi Bot.'));
+    }
+  }
+}
+
+/* Celebrazione di fine partita: banner con coppa, vincitori e punteggio
+   finale, coriandoli e UNA pernacchia per la coppia perdente. Parte solo
+   se pendingCelebrationId è stato armato dalla transizione a matchEnd
+   (mai al rientro a partita già finita) e una sola volta per partita.
+   Il riepilogo resta sotto e torna pienamente consultabile allo svanire
+   del banner; l'overlay non blocca i tocchi. */
+function startCelebrationIfPending() {
+  if (!state || state.phase !== 'matchEnd') return;
+  if (pendingCelebrationId === null) return;
+  if (pendingCelebrationId !== state.celebrationId) { pendingCelebrationId = null; return; }
+  if (celebratedId === pendingCelebrationId) { pendingCelebrationId = null; return; }
+  celebratedId = pendingCelebrationId;
+  pendingCelebrationId = null;
+  const overlay = document.getElementById('celebrationOverlay');
+  const banner = document.getElementById('celebrationBanner');
+  const winner = state.winnerTeam;
+  const loser = 1 - winner;
+  banner.textContent = '';
+  banner.append(el('div', 'cup', '🏆'));
+  banner.append(el('div', 'winners', teamName(winner) + ' vincono!'));
+  banner.append(el('div', 'finalScore',
+    'Partita a ' + state.target + ' punti · finale '
+    + state.scores[winner] + '–' + state.scores[loser]));
+  banner.append(el('div', 'taunt',
+    'E per ' + teamName(loser) + '… una bella pernacchia! 💨😄'));
+  // Coriandoli nei colori delle coppie e dell'oro della coppa.
+  overlay.querySelectorAll('.confettiPiece').forEach((n) => n.remove());
+  const colors = ['#ffd54f', '#4ea3ff', '#ff7a59', '#2e7d32', '#fff3e0', '#c62828'];
+  for (let i = 0; i < 80; i++) {
+    const piece = el('div', 'confettiPiece');
+    piece.style.left = (Math.random() * 100) + 'vw';
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDuration = (2.2 + Math.random() * 1.6) + 's';
+    piece.style.animationDelay = (Math.random() * 0.7) + 's';
+    piece.style.setProperty('--drift', ((Math.random() - 0.5) * 180) + 'px');
+    piece.style.setProperty('--spin', ((Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540)) + 'deg');
+    if (i % 3 === 0) piece.style.borderRadius = '50%';
+    overlay.append(piece);
+  }
+  overlay.classList.remove('fading');
+  overlay.classList.add('show');
+  playSound('pernacchia');
+  for (const t of celebrationTimers) clearTimeout(t);
+  celebrationTimers = [
+    setTimeout(() => overlay.classList.add('fading'), 3000),
+    setTimeout(() => {
+      overlay.classList.remove('show', 'fading');
+      overlay.querySelectorAll('.confettiPiece').forEach((n) => n.remove());
+    }, 3700),
+  ];
+}
+
+function renderSummary() {
+  const overlay = document.getElementById('summaryOverlay');
+  const card = document.getElementById('summaryCard');
+  if (!state.summary || (state.phase !== 'handEnd' && state.phase !== 'matchEnd') || summaryHold) {
+    overlay.style.display = 'none';
+    return;
+  }
+  // Riepilogo pronto (volo residuo finito): se è appena finita la partita,
+  // celebrazione sopra il riepilogo, una sola volta.
+  startCelebrationIfPending();
+  const key = state.handNumber + ':' + state.phase + ':' + state.scores.join('-');
+  if (dismissedSummaryKey === key) { overlay.style.display = 'none'; return; }
+  overlay.style.display = 'flex';
+  card.textContent = '';
+  const s = state.summary;
+  const title = state.phase === 'matchEnd'
+    ? '🏆 Partita vinta da ' + teamName(state.winnerTeam) + '!'
+    : 'Fine mano ' + state.handNumber;
+  card.append(el('h2', null, title));
+
+  const table = el('table');
+  const head = el('tr');
+  head.append(el('th', null, ''), el('th', null, teamName(0)), el('th', null, teamName(1)));
+  table.append(head);
+  const rows = [
+    ['Carte', (t) => t.cards + ' carte → ' + t.breakdown.carte + ' pt'],
+    ['Denari', (t) => t.denari + ' denari → ' + t.breakdown.denari + ' pt'],
+    ['Settebello', (t) => (t.settebello ? 'sì' : 'no') + ' → ' + t.breakdown.settebello + ' pt'],
+    ['Primiera', (t) => (t.primiera === null ? 'incompleta (manca un seme)' : t.primiera) + ' → ' + t.breakdown.primiera + ' pt'],
+    ['Scope', (t) => t.scope + ' → ' + t.breakdown.scope + ' pt'],
+    ['Totale mano', (t) => t.points + ' pt'],
+  ];
+  for (const [label, fmt] of rows) {
+    const tr = el('tr');
+    tr.append(el('td', null, label), el('td', null, fmt(s.teams[0])), el('td', null, fmt(s.teams[1])));
+    table.append(tr);
+  }
+  const tr = el('tr');
+  tr.append(el('td', null, 'Totale partita (obiettivo ' + s.target + ')'),
+    el('td', null, String(s.totalScores[0])), el('td', null, String(s.totalScores[1])));
+  table.append(tr);
+  card.append(table);
+
+  for (let t = 0; t < 2; t++) {
+    if (s.teams[t].primieraCards) {
+      card.append(el('div', 'primieraDetail',
+        'Primiera ' + teamName(t) + ': '
+        + s.teams[t].primieraCards.map((p) => p.name + ' (' + p.value + ')').join(' · ')));
+    }
+  }
+  if (s.residualCards && s.residualCards.length) {
+    card.append(el('div', 'primieraDetail',
+      'Residuo sul tavolo (' + s.residualCards.join(', ') + ') alla coppia dell’ultima presa.'));
+  }
+
+  const row = el('div', 'btnRow');
+  const isHost = state.yourSeat !== null && state.yourSeat === state.hostSeat;
+  if (state.phase === 'handEnd') {
+    const b = el('button', null, '▶ Prossima mano');
+    b.disabled = !isHost;
+    b.onclick = () => emitAck('nextHand', null);
+    row.append(b);
+  } else {
+    const rematch = el('button', null, '🔁 Rivincita subito');
+    rematch.disabled = !isHost;
+    rematch.title = 'Stessi posti e stessa partita a ' + state.target + ' punti, si riparte subito';
+    rematch.onclick = () => emitAck('rematch', null);
+    row.append(rematch);
+    const b = el('button', 'secondary', '↩ Nuova partita (lobby)');
+    b.disabled = !isHost;
+    b.onclick = () => emitAck('newMatch', null);
+    row.append(b);
+  }
+  const close = el('button', 'secondary', 'Chiudi');
+  close.onclick = () => { dismissedSummaryKey = key; overlay.style.display = 'none'; };
+  row.append(close);
+  card.append(row);
+  if (!isHost && state.yourSeat !== null) {
+    card.append(el('div', 'primieraDetail', 'Aspetta che il primo umano ⭐ faccia ripartire il gioco.'));
+  }
+}
+
+function renderActionBar() {
+  const bar = document.getElementById('actionBar');
+  bar.textContent = '';
+  bar.className = '';
+  if (!state || state.phase !== 'playing' || state.turn !== state.yourSeat || !selectedCardId) return;
+  const card = state.yourHand.find((c) => c.id === selectedCardId);
+  if (!card) { selectedCardId = null; return; }
+  const options = captureOptions(card, state.table);
+  bar.className = 'show';
+  if (options.length === 0) {
+    bar.append(el('div', 'hint', card.name + ' non può prendere: la cali sul tavolo?'));
+    const play = el('button', null, 'Cala ' + card.name);
+    play.onclick = () => playSelected([]);
+    bar.append(play);
+  } else {
+    bar.append(el('div', 'hint', 'Presa obbligatoria con ' + card.name + ': scegli cosa prendere'));
+    for (const opt of options) {
+      const isScopa = opt.length === state.table.length;
+      const b = el('button', null, 'Prendi ' + opt.map((c) => c.name).join(' + ') + (isScopa ? ' — SCOPA!' : ''));
+      b.onclick = () => playSelected(opt.map((c) => c.id));
+      bar.append(b);
+    }
+  }
+  const cancel = el('button', 'secondary', 'Annulla');
+  cancel.onclick = () => { selectedCardId = null; render(); };
+  bar.append(cancel);
+}
+
+function playSelected(captureIds) {
+  const cardId = selectedCardId;
+  selectedCardId = null;
+  socket.emit('playCard', { cardId, captureIds }, (res) => {
+    if (res && res.ok === false) toast(res.error || 'Giocata non valida.');
+  });
+}
+
+/* Pile fisiche delle carte prese: una per coppia, alla destra del
+   giocatore designato della coppia (posto 3 / posto 2, pileHolderSeat),
+   così l'ancora è la stessa per tutti i punti di vista e a schermo segue
+   il designato. Spessore proporzionale alle carte prese, nessun numero
+   scritto. Le carte-scopa stanno semi-nascoste sotto la pila, rivolte
+   verso il giocatore opposto rispetto al designato, una per scopa,
+   sfalsate a ventaglio per distinguerle. */
+function renderPiles() {
+  if (!state) return;
+  const base = state.yourSeat !== null ? state.yourSeat : 0;
+  const counts = displayedPileCounts || state.pileCounts || [0, 0];
+  const markers = displayedScopaCards || state.scopaCards || [[], []];
+  for (let team = 0; team < 2; team++) {
+    const node = document.getElementById('pileTeam' + team);
+    if (!node) continue;
+    const anchorSeat = window.ScoponeAnimation.pileHolderSeat(team);
+    const rel = ((anchorSeat - base) % 4 + 4) % 4;
+    const pos = ['seatSelf', 'seatRight', 'seatTop', 'seatLeft'][rel];
+    const visual = window.ScoponeAnimation.pileVisual(counts[team]);
+    node.dataset.pos = pos;
+    node.className = 'capturePile team' + team + (visual.layers === 0 ? ' empty' : '');
+    // Ancora alle coordinate dello sfondo: la pila sta sempre sul piano
+    // bianco del tavolino, mai sul pavimento e mai sulle birre.
+    const wrap = document.getElementById('tableWrap');
+    let pileScale = 1;
+    if (wrap && window.ScoponeAnimation.pileAnchor) {
+      const anchor = window.ScoponeAnimation.pileAnchor(
+        pos, wrap.clientWidth, wrap.clientHeight);
+      node.style.left = anchor.left.toFixed(1) + 'px';
+      node.style.right = 'auto';
+      // Larghezza proporzionale allo sfondo: ingombro costante sul piano
+      // bianco anche su telefono piccolo (mai su birre o pavimento).
+      if (anchor.width) {
+        node.style.width = anchor.width.toFixed(1) + 'px';
+        pileScale = anchor.width / 54;
+      }
+      if (anchor.top !== null) {
+        node.style.top = anchor.top.toFixed(1) + 'px';
+        node.style.bottom = 'auto';
+      } else {
+        // seatSelf: x ancorata allo sfondo, altezza dal CSS (sopra la mano).
+        node.style.top = 'auto';
+        node.style.bottom = '';
+      }
+    }
+    node.textContent = '';
+    // Carte-scopa semi-nascoste: rivolte verso il giocatore opposto
+    // rispetto a chi tiene il mazzetto (per Bot 3: verso Pasquale),
+    // restando sul piano bianco e lontano dalle birre. Con più scope si
+    // aprono a ventaglio lungo il lato della pila (scopaMarkerLayout),
+    // così ognuna resta distinguibile e in parte leggibile.
+    const teamMarkers = markers[team] || [];
+    teamMarkers.forEach((card, i) => {
+      const layout = window.ScoponeAnimation.scopaMarkerLayout(
+        pos, i, teamMarkers.length);
+      const m = cardImg(card, 'scopaMarker');
+      m.style.setProperty('--mx', (layout.x * pileScale).toFixed(1) + 'px');
+      m.style.setProperty('--my', (layout.y * pileScale).toFixed(1) + 'px');
+      m.style.setProperty('--rot', layout.rot + 'deg');
+      m.style.zIndex = String(i);
+      node.append(m);
+    });
+    // Gli strati si sfalsano dal lato opposto alle carte-scopa (che
+    // sporgono verso il giocatore opposto), lontano da birre, bordi e
+    // mano, così lo spessore non copre le scope né ingombra nulla.
+    const layerSign = {
+      seatSelf: { x: 1, y: 1 },
+      seatTop: { x: 1, y: -1 },
+      seatLeft: { x: 1, y: 1 },
+      seatRight: { x: -1, y: -1 },
+    }[pos];
+    for (let i = 0; i < visual.layers; i++) {
+      const layer = el('div', 'pileLayer');
+      const frac = visual.layers === 1 ? 0 : i / (visual.layers - 1);
+      layer.style.transform = 'translate('
+        + (layerSign.x * visual.offsetX * (1 - frac) * pileScale).toFixed(1) + 'px,'
+        + (layerSign.y * visual.offsetY * (1 - frac) * pileScale).toFixed(1) + 'px)';
+      layer.style.zIndex = String(i + 10);
+      node.append(layer);
+    }
+  }
+}
+function syncDisplayedPiles(fromState, grow) {
+  const prevCounts = displayedPileCounts;
+  displayedPileCounts = (fromState.pileCounts || [0, 0]).slice();
+  displayedScopaCards = (fromState.scopaCards || [[], []]).map((a) => a.slice());
+  pileHold = false;
+  renderPiles();
+  if (grow && prevCounts) {
+    for (let team = 0; team < 2; team++) {
+      if (displayedPileCounts[team] > prevCounts[team]) {
+        const node = document.getElementById('pileTeam' + team);
+        if (node) node.classList.add('grow');
+      }
+    }
+  }
+}
+
+function render() {
+  if (!state) return;
+  document.getElementById('score0').textContent = teamName(0) + ': ' + state.scores[0];
+  document.getElementById('score1').textContent = teamName(1) + ': ' + state.scores[1];
+  document.getElementById('targetInfo').textContent = 'Partita a ' + state.target
+    + (state.handNumber ? ' · Mano ' + state.handNumber : ' · Lobby');
+  const turnInfo = document.getElementById('turnInfo');
+  if (state.phase === 'playing' && state.turn !== null) {
+    turnInfo.textContent = state.turn === state.yourSeat
+      ? '👉 Tocca a te!'
+      : 'Turno di ' + (state.seats[state.turn] ? state.seats[state.turn].name : '…');
+  } else if (state.phase === 'lobby') turnInfo.textContent = 'In lobby';
+  else turnInfo.textContent = '';
+
+  const base = state.yourSeat !== null ? state.yourSeat : 0;
+  const badges = [
+    ['seatSelf', base, 'Tu'],
+    ['seatRight', (base + 1) % 4, 'Avversario'],
+    ['seatTop', (base + 2) % 4, 'Compagno'],
+    ['seatLeft', (base + 3) % 4, 'Avversario'],
+  ];
+  for (const [id, seat, label] of badges) {
+    const node = document.getElementById(id);
+    node.dataset.pos = id;
+    renderSeatBadge(node, seat, state.yourSeat === null && id === 'seatSelf' ? 'Posto 1' : label);
+  }
+
+  renderPiles();
+
+  // Carte sul tavolo
+  const tc = document.getElementById('tableCards');
+  tc.textContent = '';
+  const selected = state.yourHand.find((c) => c.id === selectedCardId);
+  const capturable = new Set();
+  if (selected && state.turn === state.yourSeat) {
+    for (const opt of captureOptions(selected, state.table)) for (const c of opt) capturable.add(c.id);
+  }
+  if (state.table.length === 0) {
+    tc.append(el('div', null, state.phase === 'playing' ? 'Tavolo vuoto' : ''));
+  }
+  for (const c of state.table) {
+    tc.append(cardImg(c, 'cardImg' + (capturable.has(c.id) ? ' highlight' : '')));
+  }
+  // Mano propria
+  const hand = document.getElementById('hand');
+  hand.textContent = '';
+  const suitOrder = { denari: 0, coppe: 1, spade: 2, bastoni: 3 };
+  const myCards = state.yourHand.slice().sort((a, b) =>
+    suitOrder[a.suit] - suitOrder[b.suit] || a.rank - b.rank);
+  for (const c of myCards) {
+    const b = el('button', c.id === selectedCardId ? 'selectedCard' : '');
+    b.dataset.cardId = c.id;
+    b.append(cardImg(c));
+    b.disabled = state.phase !== 'playing' || state.turn !== state.yourSeat;
+    b.onclick = () => {
+      selectedCardId = selectedCardId === c.id ? null : c.id;
+      render();
+    };
+    hand.append(b);
+  }
+
+  renderPanel();
+  renderSeatChoice();
+  renderActionBar();
+  renderSummary();
+
+  const chatLog = document.getElementById('chatLog');
+  chatLog.textContent = '';
+  for (const m of state.chat) {
+    const line = el('div');
+    line.append(el('span', 'chatName', m.name + ': '), document.createTextNode(m.text));
+    chatLog.append(line);
+  }
+  chatLog.scrollTop = chatLog.scrollHeight;
+
+  const moveLog = document.getElementById('moveLog');
+  moveLog.textContent = '';
+  for (const line of state.log.slice(-14)) moveLog.append(el('div', null, line));
+  moveLog.scrollTop = moveLog.scrollHeight;
+  if (dealing) applyDealVisibility();
+}
+
+/* ---------------- Animazioni delle carte ----------------
+ * Distribuzione dal mazziere, carta giocata verso il centro, presa che si
+ * raccoglie verso il mazzetto della coppia, residuo di fine mano.
+ * Solo lato client, su overlay pointer-events:none: regole e stato restano
+ * quelli del server. Niente mano del mazziere, niente fiches.
+ * Tempi: distribuzione ~1,8 s (40 carte, una ogni 30 ms, volo 580 ms);
+ * giocata ~420 ms; raccolta presa ~460 ms dopo una pausa di 80 ms. */
+const AnimLogic = window.ScoponeAnimation;
+const reducedMotion = window.matchMedia
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let dealing = null; // { counts:[0,0,0,0], cancelled:false }
+let animChain = Promise.resolve();
+let animGeneration = 0;
+let queuedPlayJobs = 0;
+let baselineReset = false; // dopo disconnessione: niente animazioni retroattive
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const centerOf = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+
+function seatElementId(seat, base) {
+  const rel = ((seat - base) % 4 + 4) % 4;
+  return ['seatSelf', 'seatRight', 'seatTop', 'seatLeft'][rel];
+}
+function seatPoint(seat, base) {
+  const node = document.getElementById(seatElementId(seat, base));
+  return node ? centerOf(node.getBoundingClientRect()) : { x: innerWidth / 2, y: innerHeight / 2 };
+}
+function centerPoint() {
+  const node = document.getElementById('tableCards');
+  return node ? centerOf(node.getBoundingClientRect())
+    : { x: innerWidth / 2, y: innerHeight / 2 };
+}
+function pilePoint(team, preferredSeat, base) {
+  // Le carte prese volano sulla pila fisica della coppia, alla destra
+  // del giocatore designato (la stessa ancora per tutti).
+  const node = document.getElementById('pileTeam' + team);
+  if (node) {
+    const r = node.getBoundingClientRect();
+    if (r.width > 0) return centerOf(r);
+  }
+  return seatPoint(AnimLogic.pileHolderSeat(team), base);
+}
+function snapshotGeometry(prev) {
+  const base = prev && prev.yourSeat !== null && prev.yourSeat !== undefined ? prev.yourSeat : 0;
+  const tableRects = new Map();
+  document.querySelectorAll('#tableCards [data-card-id]').forEach((node) => {
+    tableRects.set(node.dataset.cardId, node.getBoundingClientRect());
+  });
+  const handRects = new Map();
+  document.querySelectorAll('#hand button[data-card-id]').forEach((node) => {
+    handRects.set(node.dataset.cardId, node.getBoundingClientRect());
+  });
+  return { base, tableRects, handRects };
+}
+function flySize(scale) {
+  const h = Math.max(52, Math.min(92, innerHeight * 0.21)) * (scale || 1);
+  return { w: h * 440 / 727, h };
+}
+function makeFlyCard(card, size) {
+  const node = el('div', 'flyCard' + (card ? '' : ' back'));
+  node.style.width = size.w + 'px';
+  node.style.height = size.h + 'px';
+  if (card) node.append(cardImg(card, ''));
+  document.getElementById('animLayer').append(node);
+  return node;
+}
+function placeAt(node, point, size) {
+  node.style.left = (point.x - size.w / 2) + 'px';
+  node.style.top = (point.y - size.h / 2) + 'px';
+}
+/* Volo con arco morbido, leggera rotazione e atterraggio. */
+function flyTo(node, from, to, opts) {
+  const o = opts || {};
+  const size = { w: node.offsetWidth || flySize(1).w, h: node.offsetHeight || flySize(1).h };
+  placeAt(node, from, size);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const arc = Math.min(46, Math.max(14, Math.abs(dx) * 0.12));
+  const rot = o.rotate || 0;
+  const endScale = o.endScale || 1;
+  const anim = node.animate([
+    { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 },
+    {
+      transform: 'translate(' + dx * 0.55 + 'px,' + (dy * 0.55 - arc) + 'px) rotate('
+        + rot * 0.6 + 'deg) scale(1.06)',
+      opacity: 1, offset: 0.55,
+    },
+    {
+      transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg) scale(' + endScale + ')',
+      opacity: o.fade ? 0.25 : 1,
+    },
+  ], {
+    duration: o.duration || 430,
+    easing: 'cubic-bezier(0.22, 0.8, 0.36, 1)',
+    fill: 'forwards',
+  });
+  return anim.finished.catch(() => {});
+}
+function clearAnimLayer() {
+  const layer = document.getElementById('animLayer');
+  layer.querySelectorAll('.flyCard').forEach((node) => {
+    node.getAnimations().forEach((a) => a.cancel());
+  });
+  layer.textContent = '';
+}
+function cancelAnimations() {
+  animGeneration += 1;
+  queuedPlayJobs = 0;
+  if (dealing) dealing.cancelled = true;
+  dealing = null;
+  summaryHold = false;
+  if (state) syncDisplayedPiles(state, false);
+  clearAnimLayer();
+  document.querySelectorAll('.animHidden').forEach((n) => n.classList.remove('animHidden'));
+}
+function enqueueAnim(job) {
+  const gen = animGeneration;
+  animChain = animChain.then(async () => {
+    if (gen !== animGeneration) return;
+    try { await job(gen); } catch (e) { /* animazione interrotta: stato già a posto */ }
+  });
+  return animChain;
+}
+
+/* Visibilità progressiva durante la distribuzione: le carte compaiono
+   man mano che atterrano (mano propria e dorsi degli altri). */
+function applyDealVisibility() {
+  if (!dealing || !state) return;
+  const base = state.yourSeat !== null ? state.yourSeat : 0;
+  document.querySelectorAll('#hand button').forEach((b, i) => {
+    b.style.visibility = (state.yourSeat === null || i < dealing.counts[state.yourSeat])
+      ? '' : 'hidden';
+  });
+  for (let seat = 0; seat < 4; seat++) {
+    const node = document.getElementById(seatElementId(seat, base));
+    if (!node) continue;
+    node.querySelectorAll('.cardBack').forEach((back, i) => {
+      back.style.visibility = i < dealing.counts[seat] ? '' : 'hidden';
+    });
+    const label = node.querySelector('.backsCount');
+    if (label) label.textContent = '(' + dealing.counts[seat] + ' carte)';
+  }
+}
+function finishDealing() {
+  dealing = null;
+  clearAnimLayer();
+  document.querySelectorAll('#hand button').forEach((b) => { b.style.visibility = ''; });
+  render();
+}
+
+async function animateDealing(s, gen) {
+  const base = s.yourSeat !== null ? s.yourSeat : 0;
+  const from = seatPoint(s.dealer, base);
+  const size = flySize(0.78);
+  const flights = [];
+  // Una a una dal giocatore dopo il mazziere, come la distribuzione vera.
+  for (let i = 0; i < 40; i++) {
+    if (gen !== animGeneration || !dealing || dealing.cancelled) break;
+    const seat = (s.dealer + 1 + i) % 4;
+    const node = makeFlyCard(null, size);
+    const target = seat === s.yourSeat
+      ? centerOf(document.getElementById('hand').getBoundingClientRect())
+      : seatPoint(seat, base);
+    // Piccola dispersione deterministica: mazzetto naturale, non ventaglio.
+    const jitter = ((i * 37) % 13) - 6;
+    target.x += jitter;
+    target.y += ((i * 23) % 9) - 4;
+    if (i % 4 === 0) playSound('carta');
+    flights.push(flyTo(node, from, target, {
+      duration: 580, rotate: jitter * 1.6, endScale: 0.92, fade: true,
+    }).then(() => {
+      node.remove();
+      if (dealing && gen === animGeneration) {
+        dealing.counts[seat] = Math.min(10, dealing.counts[seat] + 1);
+        applyDealVisibility();
+      }
+    }));
+    await sleep(30); // cascata: 40 carte in ~1,2 s + volo = ~1,8 s totali
+  }
+  await Promise.all(flights);
+  if (gen === animGeneration) finishDealing();
+}
+
+function showScopaBanner(name, ms) {
+  const banner = document.getElementById('scopaBanner');
+  banner.firstElementChild.textContent = 'SCOPA! 🎉 ' + name;
+  banner.style.display = 'flex';
+  setTimeout(() => { banner.style.display = 'none'; }, ms || 1500);
+}
+
+async function animatePlay(prev, s, geom, residual, gen) {
+  const lp = s.lastPlay;
+  const speed = AnimLogic.playSpeed(queuedPlayJobs);
+  if (speed === 0) return; // troppe giocate in coda: niente accumulo
+  const base = s.yourSeat !== null ? s.yourSeat : geom.base;
+  const size = flySize(1);
+  const center = centerPoint();
+  const captured = lp.captured || [];
+  const residualSet = new Set((residual || []).map((c) => c.id));
+
+  // Carte prese e residue restano visibili sul tavolo (cloni fermi sulle
+  // vecchie posizioni) mentre la carta giocata vola al centro.
+  const stillClones = new Map();
+  for (const card of [...captured, ...(residual || [])]) {
+    if (stillClones.has(card.id)) continue;
+    const rect = geom.tableRects.get(card.id);
+    const node = makeFlyCard(card, rect ? { w: rect.width, h: rect.height } : size);
+    placeAt(node, rect ? centerOf(rect) : center, rect ? { w: rect.width, h: rect.height } : size);
+    stillClones.set(card.id, node);
+  }
+  // Se la calata resta sul tavolo, nascondi la carta vera finché il clone
+  // non atterra: niente doppione.
+  let realCard = null;
+  if (captured.length === 0 && !residualSet.has(lp.card.id)) {
+    realCard = document.querySelector('#tableCards [data-card-id="' + lp.card.id + '"]');
+    if (realCard) realCard.classList.add('animHidden');
+  }
+
+  const handRect = geom.handRects.get(lp.card.id);
+  const from = handRect ? centerOf(handRect) : seatPoint(lp.seat, base);
+  const played = makeFlyCard(lp.card, size);
+  playSound('carta');
+  await flyTo(played, from, center, {
+    duration: 420 * speed, rotate: ((lp.seq * 29) % 9) - 4,
+  });
+  if (gen !== animGeneration) return;
+  if (realCard) realCard.classList.remove('animHidden');
+
+  const collect = async (cards, nodes, team, preferredSeat, withSound) => {
+    const target = pilePoint(team, preferredSeat, base);
+    if (withSound) playSound('incassa');
+    await Promise.all(nodes.map((node, i) => {
+      const r = node.getBoundingClientRect();
+      return flyTo(node, centerOf(r), target, {
+        duration: 460 * speed, rotate: ((i * 41) % 25) - 12,
+        endScale: 0.32, fade: true,
+      }).then(() => node.remove());
+    }));
+  };
+
+  if (captured.length > 0) {
+    await sleep(80 * speed); // attimo per vedere la presa sul tavolo
+    if (gen !== animGeneration) return;
+    const nodes = [played, ...captured.map((c) => stillClones.get(c.id)).filter(Boolean)];
+    const collecting = collect(captured, nodes, lp.team, lp.seat, true);
+    if (lp.scopa) {
+      // Solo banner grande al culmine del volo, senza applausi
+      // (richiesta di Pasquale): resta il normale suono della presa.
+      setTimeout(() => {
+        if (gen === animGeneration) showScopaBanner(lp.playerName, 1500);
+      }, 220 * speed);
+    }
+    await collecting;
+  } else if (residualSet.has(lp.card.id)) {
+    // Ultima calata senza presa: la carta giocata fa parte del residuo.
+    stillClones.set(lp.card.id, played);
+  } else {
+    played.remove();
+  }
+  if (gen !== animGeneration) return;
+
+  if (residual && residual.length > 0) {
+    await sleep(90 * speed);
+    if (gen !== animGeneration) return;
+    const nodes = residual.map((c) => stillClones.get(c.id)).filter(Boolean);
+    await collect(residual, nodes, s.summary.residualTeam, lp.seat, true);
+  }
+  for (const node of stillClones.values()) node.remove();
+}
+
+socket.on('state', (s) => {
+  const prev = state;
+  const decision = AnimLogic.animationDecision(prev, s, {
+    firstState: prev === null,
+    baselineReset,
+    hidden: document.hidden,
+  });
+  // Celebrazione armata solo dalla transizione vera a partita finita:
+  // primo stato/rientro a matchEnd già avvenuto = niente pernacchia
+  // retroattiva (e l'id risulta già celebrato per questa partita).
+  if (AnimLogic.celebrationDecision(prev, s, {
+    firstState: prev === null,
+    baselineReset,
+    hidden: document.hidden,
+  })) {
+    pendingCelebrationId = s.celebrationId;
+  } else if ((prev === null || baselineReset) && s.phase === 'matchEnd') {
+    pendingCelebrationId = null;
+    celebratedId = s.celebrationId || celebratedId;
+  }
+  baselineReset = false;
+  const geom = snapshotGeometry(prev);
+  const residual = decision.residual ? AnimLogic.residualCards(prev, s) : [];
+  state = s;
+  if (s.lastPlay) lastSeenPlaySeq = s.lastPlay.seq;
+  if (selectedCardId && !s.yourHand.some((c) => c.id === selectedCardId)) selectedCardId = null;
+
+  const animate = !reducedMotion && !document.hidden;
+  // La pila cresce all'atterraggio: durante il volo di presa/residuo resta
+  // mostrata la pila di prima (e la carta-scopa compare sotto la pila solo
+  // quando le carte ci arrivano). Senza animazione, pila subito aggiornata.
+  const willFlyToPile = animate && prev
+    && ((decision.play && s.lastPlay.captured.length > 0) || residual.length > 0);
+  if (willFlyToPile) {
+    if (!pileHold) {
+      displayedPileCounts = (prev.pileCounts || [0, 0]).slice();
+      displayedScopaCards = (prev.scopaCards || [[], []]).map((a) => a.slice());
+      pileHold = true;
+    }
+  } else if (!pileHold) {
+    syncDisplayedPiles(s, false);
+  }
+  if (decision.deal && animate) {
+    dealing = { counts: [0, 0, 0, 0], cancelled: false };
+  }
+  // Il riepilogo aspetta il volo di presa/residuo, senza ritardarlo troppo.
+  if ((decision.play || residual.length > 0)
+    && (s.phase === 'handEnd' || s.phase === 'matchEnd')) {
+    summaryHold = animate;
+  }
+  render();
+
+  if (!animate) {
+    // Movimento ridotto o pagina nascosta: suoni/banner essenziali, niente voli.
+    if (decision.play && !document.hidden) {
+      if (s.lastPlay.scopa) {
+        playSound('incassa');
+        showScopaBanner(s.lastPlay.playerName, 1100);
+      } else if (s.lastPlay.captured.length) playSound('incassa');
+      else playSound('carta');
+    }
+    summaryHold = false;
+    if (s.phase === 'handEnd' || s.phase === 'matchEnd') renderSummary();
+    return;
+  }
+
+  if (decision.deal) {
+    enqueueAnim((gen) => animateDealing(s, gen));
+  }
+  if (decision.play) {
+    // Una giocata vera interrompe la distribuzione: carte subito visibili.
+    if (dealing) { dealing.cancelled = true; finishDealing(); }
+    queuedPlayJobs += 1;
+    enqueueAnim(async (gen) => {
+      queuedPlayJobs = Math.max(0, queuedPlayJobs - 1);
+      await animatePlay(prev, s, geom, residual, gen);
+      if (gen === animGeneration) syncDisplayedPiles(s, true);
+      if (gen === animGeneration
+        && (state.phase === 'handEnd' || state.phase === 'matchEnd')) {
+        summaryHold = false;
+        renderSummary();
+      }
+    });
+  } else if (decision.residual && residual.length > 0) {
+    enqueueAnim(async (gen) => {
+      const base = s.yourSeat !== null ? s.yourSeat : geom.base;
+      const target = pilePoint(s.summary.residualTeam, null, base);
+      playSound('incassa');
+      await Promise.all(residual.map((card, i) => {
+        const rect = geom.tableRects.get(card.id);
+        const node = makeFlyCard(card, rect ? { w: rect.width, h: rect.height } : flySize(1));
+        const from = rect ? centerOf(rect) : centerPoint();
+        return flyTo(node, from, target, {
+          duration: 460, rotate: ((i * 41) % 25) - 12, endScale: 0.32, fade: true,
+        }).then(() => node.remove());
+      }));
+      if (gen === animGeneration) {
+        syncDisplayedPiles(s, true);
+        summaryHold = false; renderSummary();
+      }
+    });
+  }
+});
+
+/* Ingresso con nome ricordato + RIENTRO SEMPRE AUTOMATICO come la Stoppa:
+   ritorno da WhatsApp/altra app/background = rientro da solo con lo stesso
+   nome; pagina chiusa o ricaricata dal telefono = ricorda che eri al tavolo
+   (per 2 ore) e rientra da solo, riprendendo posto e carte. */
+const RESUME_KEY = 'scopone-resume';
+const RESUME_MAX_MS = 2 * 60 * 60 * 1000;
+const nameInput = document.getElementById('nameInput');
+const storedName = localStorage.getItem('scopone-name');
+if (storedName) {
+  nameInput.value = storedName;
+  const quick = document.getElementById('quickJoin');
+  quick.textContent = 'Entra come ' + storedName;
+  document.getElementById('quickRow').style.display = 'flex';
+  quick.onclick = () => join(storedName);
+}
+function saveResume() {
+  if (!joinedName) return;
+  try {
+    localStorage.setItem(RESUME_KEY, JSON.stringify({ name: joinedName, ts: Date.now() }));
+    localStorage.setItem('scopone-name', joinedName);
+  } catch (e) { /* storage non disponibile */ }
+}
+function join(name) {
+  const clean = String(name || '').trim().slice(0, 20);
+  if (!clean) { toast('Inserisci il tuo nome.'); return; }
+  joinedName = clean;
+  socket.emit('join', { name: clean }, (res) => {
+    if (res && res.ok) {
+      saveResume();
+      document.getElementById('joinOverlay').style.display = 'none';
+    } else {
+      joinedName = null;
+      document.getElementById('joinOverlay').style.display = 'flex';
+      toast((res && res.error) || 'Ingresso non riuscito.');
+    }
+  });
+}
+document.getElementById('joinBtn').onclick = () => join(nameInput.value);
+nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(nameInput.value); });
+
+/* Ripresa automatica all'apertura/ricarica della pagina. */
+try {
+  const saved = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+  if (saved && saved.name && Date.now() - saved.ts < RESUME_MAX_MS) {
+    joinedName = String(saved.name).slice(0, 20);
+    document.getElementById('joinOverlay').style.display = 'none';
+    if (socket.connected) join(joinedName);
+  }
+} catch (e) { /* niente ripresa */ }
+
+function rejoinIfNeeded() {
+  if (!joinedName) return;
+  saveResume();
+  if (!socket.connected) socket.connect(); // il 'connect' sotto fa il join
+  else socket.emit('join', { name: joinedName }, () => {});
+}
+socket.on('connect', () => { if (joinedName) join(joinedName); });
+socket.on('disconnect', () => {
+  // Al rientro niente animazioni retroattive di ciò che è successo fuori.
+  baselineReset = true;
+  pendingCelebrationId = null;
+  cancelAnimations();
+  if (state) render();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    saveResume();
+    pendingCelebrationId = null; // niente pernacchia retroattiva al ritorno
+    cancelAnimations();
+    if (state) render();
+  } else rejoinIfNeeded();
+});
+window.addEventListener('pageshow', rejoinIfNeeded);
+window.addEventListener('online', rejoinIfNeeded);
+window.addEventListener('focus', rejoinIfNeeded);
+window.addEventListener('pagehide', saveResume);
+
+/* Chat (nessun suono, come richiesto) */
+const chatInput = document.getElementById('chatInput');
+function sendChat() {
+  const text = chatInput.value.trim();
+  if (!text) return;
+  socket.emit('chat', { text });
+  chatInput.value = '';
+}
+document.getElementById('chatSend').onclick = sendChat;
+chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+
+document.getElementById('chatToggle').onclick = () => {
+  document.getElementById('sidebar').classList.toggle('hidden');
+  renderPiles(); // il tavolino cambia larghezza: riancora le pile
+};
+window.addEventListener('resize', () => renderPiles());
+document.getElementById('rulesBtn').onclick = () => {
+  document.getElementById('rulesOverlay').style.display = 'flex';
+};
+document.getElementById('rulesClose').onclick = () => {
+  document.getElementById('rulesOverlay').style.display = 'none';
+};
+const soundBtn = document.getElementById('soundBtn');
+function refreshSoundBtn() { soundBtn.textContent = soundOn ? '🔊 Audio' : '🔇 Muto'; }
+soundBtn.onclick = () => {
+  soundOn = !soundOn;
+  localStorage.setItem('scopone-sound', soundOn ? 'on' : 'off');
+  refreshSoundBtn();
+};
+refreshSoundBtn();
+</script>
+</body>
+</html>
