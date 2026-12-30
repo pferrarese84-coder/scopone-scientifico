@@ -529,14 +529,9 @@ function renderSeatBadge(node, seatIdx, label) {
   if (!s.connected) sub += ' · in background';
   if (state.turn === seatIdx) sub += seatIdx === state.yourSeat ? ' · tocca a te!' : ' · suo turno';
   wrap.append(nameEl, el('div', 'seatSub', sub));
-  // Al posto delle fiches: punti della coppia e scope. Quante carte ha
-  // preso la coppia NON si scrive durante la mano: si vede solo dalla
-  // pila fisica e si scopre nel riepilogo finale.
-  const points = el('div', 'seatPoints', String(state.scores[s.team]));
-  points.title = 'Punti della coppia';
-  points.append(el('small', null, 'punti coppia'));
-  points.append(el('small', null, 'scope ' + state.scope[s.team]));
-  head.append(av, wrap, points);
+  // Nel badge niente punti coppia né scope: il punteggio sta in alto,
+  // le scope si vedono dal ventaglio sotto il mazzetto.
+  head.append(av, wrap);
   node.append(head);
 
   if (state.phase !== 'lobby') {
