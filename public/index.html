@@ -2,7 +2,12 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scopone">
+<meta name="theme-color" content="#123524">
 <title>Scopone Scientifico</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icona-app.jpg">
@@ -62,7 +67,7 @@
   }
 
   #app { display: flex; flex-direction: column; height: 100dvh; }
-  header { display: flex; align-items: center; gap: 6px; padding: 5px 8px; font-size: 13px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap;
+  header { display: flex; align-items: center; gap: 6px; padding: 5px calc(8px + env(safe-area-inset-right)) 5px calc(8px + env(safe-area-inset-left)); font-size: 13px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap;
     background: linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.12)); }
   header .title { font-weight: 800; color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,.85); font-size: 15px; }
   .badge { display: inline-block; background: #ffb300; color: #111; font-weight: 800; padding: 3px 9px; border-radius: 7px; font-size: 12.5px; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
@@ -76,8 +81,17 @@
      ceffi e birre ai bordi senza coprire mano e interazioni. */
   #tableWrap { flex: 1; position: relative; min-width: 0;
     background: linear-gradient(rgba(8,6,4,.06), rgba(5,4,2,.14)), url('/tavolo-ceffi.webp') center/cover no-repeat; }
-  #sidebar { width: 244px; background: rgba(12,22,16,.92); border-left: 2px solid rgba(255,179,0,.55); display: flex; flex-direction: column; min-height: 0; }
-  #sidebar.hidden { display: none; }
+  /* Pannello a cassetto: fuori schermo durante la partita, si apre
+     al bisogno con il pulsante in alto. Il tavolo usa tutta la larghezza. */
+  #sidebar { position: fixed; top: 0; right: 0; bottom: 0; z-index: 46; width: min(310px, 88vw);
+    background: rgba(12,22,16,.97); border-left: 2px solid rgba(255,179,0,.55);
+    display: flex; flex-direction: column; min-height: 0;
+    padding-right: env(safe-area-inset-right);
+    box-shadow: -14px 0 34px rgba(0,0,0,.6);
+    transition: transform .28s ease; }
+  #sidebar.hidden { transform: translateX(105%); }
+  #sidebarClose { align-self: flex-end; margin: 6px 8px 0; padding: 5px 12px; font-size: 13px;
+    background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35); }
   #panel { padding: 8px 10px; overflow-y: auto; }
   #panel h3 { margin: 6px 0; font-size: 15px; color: #ffd54f; }
   #panel .btnRow { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
@@ -194,9 +208,11 @@
   #hand button.selectedCard .cardImg { outline: 4px solid #ffd54f; }
   #hand button:not(:disabled):hover { transform: translateY(-8px); z-index: 2; }
   @media (max-height: 430px) {
-    header { font-size: 12px; padding: 3px 6px; }
+    header { font-size: 12px; padding-top: 3px; padding-bottom: 3px; gap: 4px; }
+    header .title { display: none; }
+    header button { padding: 4px 7px; font-size: 12px; }
+    .badge { padding: 2px 6px; font-size: 11.5px; }
     header .title { font-size: 13px; }
-    #sidebar { width: 218px; }
     .seatBadge { width: 186px; padding: 5px 8px; }
     #seatTop { width: 214px; } #seatSelf { width: 182px; }
     .seatAvatar { width: 27px; height: 27px; font-size: 13px; }
@@ -305,7 +321,8 @@
     <span class="badge team1" id="score1"></span>
     <span class="spacer"></span>
     <span id="turnInfo"></span>
-    <button id="chatToggle" title="Mostra/nascondi pannello e chat">💬 Chat</button>
+    <button id="chatToggle" title="Apri/chiudi pannello e chat">☰ Pannello</button>
+    <button id="fsBtn" title="Schermo intero">⛶</button>
     <button id="soundBtn" title="Suoni on/off">🔊 Audio</button>
     <button id="rulesBtn" title="Regole">? Regole</button>
   </header>
@@ -324,6 +341,7 @@
       <div id="hand"></div>
     </section>
     <aside id="sidebar">
+      <button id="sidebarClose">✕ Chiudi</button>
       <div id="panel"></div>
       <div id="chatBox">
         <div id="chatLog"></div>
@@ -366,6 +384,7 @@
 'use strict';
 const socket = io();
 let state = null;
+let panelPhase = null; // fase per apertura/chiusura automatica del pannello
 let joinedName = null;
 let seatChoiceDismissed = false; // scelta posto messa da parte per guardare il tavolo
 let selectedCardId = null;
@@ -678,7 +697,7 @@ function renderPanel() {
     row.append(share);
     const start = el('button', null, '▶ Avvia partita a ' + state.target);
     start.disabled = state.seats.some((s) => s === null);
-    start.onclick = () => emitAck('startMatch', null);
+    start.onclick = () => { goFullscreen(); emitAck('startMatch', null); };
     row.append(start);
     panel.append(row);
     if (state.seats.some((s) => s === null)) {
@@ -957,6 +976,12 @@ function syncDisplayedPiles(fromState, grow) {
 
 function render() {
   if (!state) return;
+  if (state.phase !== panelPhase) {
+    const wasLobby = panelPhase === 'lobby';
+    panelPhase = state.phase;
+    if (state.phase === 'lobby') setPanel(true);
+    else if (wasLobby && state.phase === 'playing') setPanel(false);
+  }
   document.getElementById('score0').textContent = teamName(0) + ': ' + state.scores[0];
   document.getElementById('score1').textContent = teamName(1) + ': ' + state.scores[1];
   document.getElementById('targetInfo').textContent = 'Partita a ' + state.target
@@ -1434,6 +1459,7 @@ function saveResume() {
   } catch (e) { /* storage non disponibile */ }
 }
 function join(name) {
+  goFullscreen();
   const clean = String(name || '').trim().slice(0, 20);
   if (!clean) { toast('Inserisci il tuo nome.'); return; }
   joinedName = clean;
@@ -1449,6 +1475,12 @@ function join(name) {
   });
 }
 document.getElementById('joinBtn').onclick = () => join(nameInput.value);
+if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone) {
+  const hint = document.createElement('p');
+  hint.textContent = '📱 Su iPhone: tocca Condividi → "Aggiungi a Home" e apri Scopone da lì per giocare a tutto schermo.';
+  hint.style.fontSize = '13px';
+  document.querySelector('.joinCard').append(hint);
+}
 nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(nameInput.value); });
 
 /* Ripresa automatica all'apertura/ricarica della pagina. */
@@ -1499,9 +1531,31 @@ function sendChat() {
 document.getElementById('chatSend').onclick = sendChat;
 chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
 
+/* Pannello a cassetto: aperto in lobby per impostare la partita,
+   si chiude da solo quando la partita parte e si riapre al bisogno. */
+function setPanel(open) {
+  document.getElementById('sidebar').classList.toggle('hidden', !open);
+}
 document.getElementById('chatToggle').onclick = () => {
   document.getElementById('sidebar').classList.toggle('hidden');
-  renderPiles(); // il tavolino cambia larghezza: riancora le pile
+};
+document.getElementById('sidebarClose').onclick = () => setPanel(false);
+
+/* Schermo intero: i browser lo concedono solo dopo un tocco.
+   Lo chiediamo entrando al tavolo e avviando la partita; su iPhone
+   Safari non lo supporta: lì serve l'app dalla schermata Home. */
+function goFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement) return;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req) { try { const r = req.call(el); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+}
+document.getElementById('fsBtn').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else goFullscreen();
 };
 window.addEventListener('resize', () => renderPiles());
 document.getElementById('rulesBtn').onclick = () => {
