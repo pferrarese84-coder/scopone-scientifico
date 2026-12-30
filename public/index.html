@@ -1291,7 +1291,7 @@ async function animatePlay(prev, s, geom, residual, gen) {
 
   const collect = async (cards, nodes, team, preferredSeat, withSound) => {
     const target = pilePoint(team, preferredSeat, base);
-    if (withSound) playSound('incassa');
+    /* niente suono alla presa: fastidioso a ogni cattura */
     await Promise.all(nodes.map((node, i) => {
       const r = node.getBoundingClientRect();
       return flyTo(node, centerOf(r), target, {
@@ -1387,9 +1387,8 @@ socket.on('state', (s) => {
     // Movimento ridotto o pagina nascosta: suoni/banner essenziali, niente voli.
     if (decision.play && !document.hidden) {
       if (s.lastPlay.scopa) {
-        playSound('incassa');
         showScopaBanner(s.lastPlay.playerName, 1100);
-      } else if (s.lastPlay.captured.length) playSound('incassa');
+      } else if (s.lastPlay.captured.length)
       else playSound('carta');
     }
     summaryHold = false;
@@ -1418,7 +1417,6 @@ socket.on('state', (s) => {
     enqueueAnim(async (gen) => {
       const base = s.yourSeat !== null ? s.yourSeat : geom.base;
       const target = pilePoint(s.summary.residualTeam, null, base);
-      playSound('incassa');
       await Promise.all(residual.map((card, i) => {
         const rect = geom.tableRects.get(card.id);
         const node = makeFlyCard(card, rect ? { w: rect.width, h: rect.height } : flySize(1));

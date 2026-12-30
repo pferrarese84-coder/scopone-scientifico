@@ -167,9 +167,9 @@
     seatSelf: { x: 510, y: null },
     seatTop: { x: 435, y: 115 },
     seatLeft: { x: 445, y: 360 },
-    seatRight: { x: 1080, y: 145 },
+    seatRight: { x: 1104, y: 145 },
   };
-  const PILE_SOURCE_WIDTH = 80;
+  const PILE_SOURCE_WIDTH = 56;
   // Giocatore designato che tiene il mazzetto di ciascuna coppia:
   // coppia posti 1+3 -> posto 3 (Bot 3); coppia posti 2+4 -> posto 2
   // (Bot 2). Indici 0-based dei posti.
@@ -236,7 +236,7 @@
     return {
       left: offsetX + point.x * scale,
       top: point.y === null ? null : offsetY + point.y * scale,
-      width: Math.min(46, Math.max(24, PILE_SOURCE_WIDTH * scale)),
+      width: Math.min(34, Math.max(20, PILE_SOURCE_WIDTH * scale)),
       scale,
     };
   }
