@@ -209,7 +209,7 @@
   #hand { position: absolute; left: 50%; transform: translateX(-50%); bottom: 6px; z-index: 6; display: flex; max-width: 97%; }
   #hand button { padding: 0; background: none; border-radius: 8px; transition: transform .12s; position: relative; }
   #hand button + button { margin-left: -9px; }
-  #hand .cardImg { height: min(116px, 28dvh); display: block; }
+  #hand .cardImg { height: min(104px, 25dvh); display: block; }
   #hand button.selectedCard { transform: translateY(-16px); z-index: 3; }
   #hand button.selectedCard .cardImg { outline: 4px solid #ffd54f; }
   #hand button:not(:disabled):hover { transform: translateY(-8px); z-index: 2; }
@@ -231,7 +231,7 @@
     header .badge:nth-child(2) { display: none; }
     #center { inset: 24% 27% 35% 27%; }
     .cardImg { height: min(66px, 17dvh); }
-    #hand .cardImg { height: min(94px, 24dvh); }
+    #hand .cardImg { height: min(84px, 21.5dvh); }
     #hand { bottom: 3px; }
     #actionBar { bottom: min(104px, 27dvh); }
     .capturePile { width: min(48px, 12.5dvh); }
@@ -1027,8 +1027,10 @@ function render() {
   const hand = document.getElementById('hand');
   hand.textContent = '';
   const suitOrder = { denari: 0, coppe: 1, spade: 2, bastoni: 3 };
+  // Mano sempre in ordine crescente di valore (asso, due, due, tre...),
+  // doppioni affiancati; a parità di valore, ordine di seme stabile.
   const myCards = state.yourHand.slice().sort((a, b) =>
-    suitOrder[a.suit] - suitOrder[b.suit] || a.rank - b.rank);
+    a.rank - b.rank || suitOrder[a.suit] - suitOrder[b.suit]);
   for (const c of myCards) {
     const b = el('button', c.id === selectedCardId ? 'selectedCard' : '');
     b.dataset.cardId = c.id;
