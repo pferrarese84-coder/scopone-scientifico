@@ -236,7 +236,7 @@
     return {
       left: offsetX + point.x * scale,
       top: point.y === null ? null : offsetY + point.y * scale,
-      width: Math.min(46, Math.max(24, PILE_SOURCE_WIDTH * scale)),
+      width: Math.min(40, Math.max(22, PILE_SOURCE_WIDTH * scale)),
       scale,
     };
   }

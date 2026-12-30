@@ -85,8 +85,7 @@
     background:
       linear-gradient(rgba(8,6,4,.06), rgba(5,4,2,.14)),
       url('/tavolo-ceffi.webp') center/contain no-repeat,
-      linear-gradient(rgba(10,6,3,.55), rgba(10,6,3,.55)),
-      url('/tavolo-ceffi.webp') center/cover no-repeat #2a1c10; }
+      radial-gradient(ellipse at center, #8a6a50, #4a3423 75%, #2e1f14); }
   /* Pannello a cassetto: fuori schermo durante la partita, si apre
      al bisogno con il pulsante in alto. Il tavolo usa tutta la larghezza. */
   #sidebar { position: fixed; top: 0; right: 0; bottom: 0; z-index: 46; width: min(310px, 88vw);
@@ -1018,7 +1017,7 @@ function render() {
     for (const opt of captureOptions(selected, state.table)) for (const c of opt) capturable.add(c.id);
   }
   if (state.table.length === 0) {
-    tc.append(el('div', null, state.phase === 'playing' ? 'Tavolo vuoto' : ''));
+    /* tavolo vuoto: nessuna scritta, si vede */
   }
   for (const c of state.table) {
     tc.append(cardImg(c, 'cardImg' + (capturable.has(c.id) ? ' highlight' : '')));
