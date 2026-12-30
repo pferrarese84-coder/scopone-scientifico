@@ -183,9 +183,9 @@
     box-shadow: 0 2px 3px rgba(0,0,0,.45); }
   .capturePile.team0 .pileLayer:last-child { border-bottom: 5px solid #4ea3ff; }
   .capturePile.team1 .pileLayer:last-child { border-bottom: 5px solid #ff7a59; }
-  /* Carte-scopa grandi (112% della pila) e ben sporgenti, con bordo e
+  /* Carte-scopa (95% della pila) e ben sporgenti, con bordo e
      ombra marcati per staccarle dal piano bianco del tavolino. */
-  .scopaMarker { position: absolute; z-index: 0; width: 112%; aspect-ratio: 440/727; height: auto;
+  .scopaMarker { position: absolute; z-index: 0; width: 95%; aspect-ratio: 440/727; height: auto;
     left: 50%; top: 50%; border-radius: 6px; border: 2px solid #8a6d3b;
     box-shadow: 0 8px 16px rgba(0,0,0,.65); background: #fbf5e4;
     transform-origin: center;
@@ -231,6 +231,13 @@
     #hand .cardImg { height: min(84px, 21.5dvh); }
     #hand { bottom: 3px; }
     #actionBar { bottom: min(104px, 27dvh); }
+  }
+  /* iPhone in orizzontale (altezza minore): tutto un filo più compatto. */
+  @media (max-height: 430px) and (orientation: landscape) {
+    .seatBadge { width: 134px; } #seatTop { width: 148px; } #seatSelf { width: 134px; }
+    #hand .cardImg { height: min(76px, 19.5dvh); }
+    .cardImg { height: min(58px, 15dvh); }
+    #center { inset: 26% 28% 34% 28%; }
     .capturePile { width: min(48px, 12.5dvh); }
     /* Su telefono la pila in basso sta sopra la mano da 10 carte. */
     .capturePile[data-pos="seatSelf"] { bottom: 32.5%; }
@@ -888,9 +895,11 @@ function renderPiles() {
   for (let team = 0; team < 2; team++) {
     const node = document.getElementById('pileTeam' + team);
     if (!node) continue;
-    const anchorSeat = window.ScoponeAnimation.pileHolderSeat(team);
-    const rel = ((anchorSeat - base) % 4 + 4) % 4;
-    const pos = ['seatSelf', 'seatRight', 'seatTop', 'seatLeft'][rel];
+    // Mazzetti FISSI rispetto a chi guarda (decisione Pasquale 2026-12-30):
+    // coppia di chi guarda in alto-sinistra, scope in giu' verso di lui;
+    // avversari in alto-destra, scope a sinistra verso il loro compagno.
+    const ownTeam = base % 2;
+    const pos = team === ownTeam ? 'seatTop' : 'seatRight';
     const visual = window.ScoponeAnimation.pileVisual(counts[team]);
     node.dataset.pos = pos;
     node.className = 'capturePile team' + team + (visual.layers === 0 ? ' empty' : '');

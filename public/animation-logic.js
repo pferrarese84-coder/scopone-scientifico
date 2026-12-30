@@ -200,7 +200,7 @@
    * base sono spostati dal lato libero del tavolino (es. in alto verso
    * destra, lontano dal margine sinistro ma senza toccare la birra).
    */
-  const SCOPA_MARKER_WIDTH_RATIO = 1.12;
+  const SCOPA_MARKER_WIDTH_RATIO = 0.95;
   function scopaMarkerLayout(pos, index, count) {
     const base = {
       // In basso: opposto in alto, carta rivolta in alto (rot 0);
@@ -236,7 +236,7 @@
     return {
       left: offsetX + point.x * scale,
       top: point.y === null ? null : offsetY + point.y * scale,
-      width: Math.min(34, Math.max(20, PILE_SOURCE_WIDTH * scale)),
+      width: Math.min(30, Math.max(19, PILE_SOURCE_WIDTH * scale)),
       scale,
     };
   }
