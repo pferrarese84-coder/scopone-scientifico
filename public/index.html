@@ -1388,8 +1388,7 @@ socket.on('state', (s) => {
     if (decision.play && !document.hidden) {
       if (s.lastPlay.scopa) {
         showScopaBanner(s.lastPlay.playerName, 1100);
-      } else if (s.lastPlay.captured.length)
-      else playSound('carta');
+      } else if (!s.lastPlay.captured.length) playSound('carta');
     }
     summaryHold = false;
     if (s.phase === 'handEnd' || s.phase === 'matchEnd') renderSummary();
