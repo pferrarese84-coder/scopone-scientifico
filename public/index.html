@@ -533,16 +533,7 @@ function renderSeatBadge(node, seatIdx, label) {
     node.append(backs);
   }
 
-  // Fumetto ultima azione (stile Stoppa): resta finché non tocca di nuovo a lui.
-  const action = state.lastActions && state.lastActions[seatIdx];
-  if (action && state.phase !== 'lobby') {
-    const pill = el('div', 'actionPill'
-      + (action.scopa ? ' scopa' : action.captured ? ' capture' : '')
-      + (lastBubbleSeq[seatIdx] !== action.seq ? ' pop' : ''), action.text);
-    pill.title = action.text;
-    lastBubbleSeq[seatIdx] = action.seq;
-    node.append(pill);
-  }
+  // Nessuna didascalia sull'ultima carta giocata: si vede sul tavolo.
 }
 
 /* Schermata di scelta del posto per il nuovo umano (anche da invito
