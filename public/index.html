@@ -252,6 +252,29 @@
     background-image: url('/carte-webp/retro.webp'), repeating-linear-gradient(45deg, #8e1c1c, #8e1c1c 4px, #b72828 4px, #b72828 8px);
     background-size: cover, auto; background-position: center; }
   .animHidden { visibility: hidden !important; }
+
+  /* Veste PC: SOLO schermi grandi e alti con mouse (min-height 700px
+     esclude ogni smartphone in orizzontale, che resta identico).
+     Scena centrata in proporzione originale, badge dentro lo schermo,
+     carte piu' grandi. */
+  @media (min-width: 1100px) and (min-height: 700px) and (pointer: fine) {
+    main { justify-content: center; align-items: center;
+      background: radial-gradient(ellipse at center, #4a3423 0%, #241610 70%, #160d08 100%); }
+    #tableWrap { flex: none; width: min(1560px, 100vw, calc((100dvh - 52px) * 1.79));
+      aspect-ratio: 1600 / 894; max-height: calc(100dvh - 52px);
+      box-shadow: 0 24px 70px rgba(0,0,0,.75); }
+    .seatBadge { width: 300px; max-width: 24%; }
+    #seatTop { width: 340px; top: 14px; }
+    #seatLeft { left: 24px; top: 40%; }
+    #seatRight { right: 24px; top: 40%; }
+    #seatSelf { width: 300px; left: 24px; bottom: 14px; }
+    #center { inset: 22% 25% 28% 25%; }
+    .cardImg { height: min(132px, 16dvh); }
+    #hand .cardImg { height: min(154px, 19dvh); }
+    #hand { bottom: 10px; }
+    #actionBar { bottom: min(190px, 23dvh); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .actionPill.pop, #scopaBanner div { animation: none; }
     #hand button, .seatBadge { transition: none; }
