@@ -264,7 +264,8 @@
     #seatLeft { left: 24px; top: 40%; }
     #seatRight { right: 24px; top: 40%; }
     #seatSelf { width: 300px; left: 24px; bottom: 14px; }
-    #center { inset: 22% 25% 28% 25%; }
+    #center { inset: 20% 21% 26% 21%; }
+    #tableCards { gap: 56px 68px; }
     .cardImg { height: min(132px, 16dvh); }
     #hand .cardImg { height: min(154px, 19dvh); }
     #hand { bottom: 10px; }
@@ -1046,6 +1047,7 @@ function render() {
     /* tavolo vuoto: nessuna scritta, si vede */
   }
   const pcLayout = window.matchMedia('(min-width: 1100px) and (min-height: 700px) and (pointer: fine)').matches;
+  const originCount = [0, 0, 0, 0];
   state.table.forEach((c, idx) => {
     const img = cardImg(c, 'cardImg' + (capturable.has(c.id) ? ' highlight' : ''));
     if (pcLayout && typeof c.playedBy === 'number') {
@@ -1053,11 +1055,14 @@ function render() {
       const baseSeat = state.yourSeat !== null ? state.yourSeat : 0;
       const rel = ((c.playedBy - baseSeat) % 4 + 4) % 4;
       const tilt = idx % 2 ? 4 : -4;
+      // Carte dello stesso giocatore: scalate di lato, mai una sull'altra.
+      const k = originCount[rel]++;
+      const side = ((k % 3) - 1) * 30;
       const pose = [
-        `translateY(34px) rotate(${tilt}deg)`,
-        `translateX(40px) rotate(${-84 + tilt}deg)`,
-        `translateY(-34px) rotate(${180 + tilt}deg)`,
-        `translateX(-40px) rotate(${84 + tilt}deg)`,
+        `translate(${side}px, 34px) rotate(${tilt}deg)`,
+        `translate(40px, ${side}px) rotate(${-84 + tilt}deg)`,
+        `translate(${side}px, -34px) rotate(${180 + tilt}deg)`,
+        `translate(-40px, ${side}px) rotate(${84 + tilt}deg)`,
       ][rel];
       img.style.transform = pose;
     }
@@ -1150,7 +1155,7 @@ function snapshotGeometry(prev) {
   const base = prev && prev.yourSeat !== null && prev.yourSeat !== undefined ? prev.yourSeat : 0;
   const tableRects = new Map();
   document.querySelectorAll('#tableCards [data-card-id]').forEach((node) => {
-    tableRects.set(node.dataset.cardId, node.getBoundingClientRect());
+    tableRects.set(node.dataset.cardId, { rect: node.getBoundingClientRect(), w: node.offsetWidth, h: node.offsetHeight, pose: node.style.transform || '' });
   });
   const handRects = new Map();
   document.querySelectorAll('#hand button[data-card-id]').forEach((node) => {
@@ -1159,7 +1164,8 @@ function snapshotGeometry(prev) {
   return { base, tableRects, handRects };
 }
 function flySize(scale) {
-  const h = Math.max(52, Math.min(92, innerHeight * 0.21)) * (scale || 1);
+  const cap = innerHeight >= 700 ? 132 : 92;
+  const h = Math.max(52, Math.min(cap, innerHeight * 0.21)) * (scale || 1);
   return { w: h * 440 / 727, h };
 }
 function makeFlyCard(card, size) {
@@ -1185,7 +1191,7 @@ function flyTo(node, from, to, opts) {
   const rot = o.rotate || 0;
   const endScale = o.endScale || 1;
   const anim = node.animate([
-    { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 },
+    { transform: 'translate(0,0) rotate(' + ((node.style.transform.match(/rotate\((-?[\d.]+)deg\)/) || [])[1] || 0) + 'deg) scale(1)', opacity: 1 },
     {
       transform: 'translate(' + dx * 0.55 + 'px,' + (dy * 0.55 - arc) + 'px) rotate('
         + rot * 0.6 + 'deg) scale(1.06)',
@@ -1309,9 +1315,10 @@ async function animatePlay(prev, s, geom, residual, gen) {
   const stillClones = new Map();
   for (const card of [...captured, ...(residual || [])]) {
     if (stillClones.has(card.id)) continue;
-    const rect = geom.tableRects.get(card.id);
-    const node = makeFlyCard(card, rect ? { w: rect.width, h: rect.height } : size);
-    placeAt(node, rect ? centerOf(rect) : center, rect ? { w: rect.width, h: rect.height } : size);
+    const snap = geom.tableRects.get(card.id);
+    const node = makeFlyCard(card, snap ? { w: snap.w, h: snap.h } : size);
+    placeAt(node, snap ? centerOf(snap.rect) : center, snap ? { w: snap.w, h: snap.h } : size);
+    if (snap && snap.pose) node.style.transform = snap.pose;
     stillClones.set(card.id, node);
   }
   // Se la calata resta sul tavolo, nascondi la carta vera finché il clone
