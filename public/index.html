@@ -258,11 +258,7 @@
      Scena centrata in proporzione originale, badge dentro lo schermo,
      carte piu' grandi. */
   @media (min-width: 1100px) and (min-height: 700px) and (pointer: fine) {
-    main { justify-content: center; align-items: center;
-      background: radial-gradient(ellipse at center, #4a3423 0%, #241610 70%, #160d08 100%); }
-    #tableWrap { flex: none; width: min(1560px, 100vw, calc((100dvh - 52px) * 1.79));
-      aspect-ratio: 1600 / 894; max-height: calc(100dvh - 52px);
-      box-shadow: 0 24px 70px rgba(0,0,0,.75); }
+    /* Niente bande: scena a tutto schermo come su smartphone. */
     .seatBadge { width: 300px; max-width: 24%; }
     #seatTop { width: 340px; top: 14px; }
     #seatLeft { left: 24px; top: 40%; }
@@ -1049,9 +1045,24 @@ function render() {
   if (state.table.length === 0) {
     /* tavolo vuoto: nessuna scritta, si vede */
   }
-  for (const c of state.table) {
-    tc.append(cardImg(c, 'cardImg' + (capturable.has(c.id) ? ' highlight' : '')));
-  }
+  const pcLayout = window.matchMedia('(min-width: 1100px) and (min-height: 700px) and (pointer: fine)').matches;
+  state.table.forEach((c, idx) => {
+    const img = cardImg(c, 'cardImg' + (capturable.has(c.id) ? ' highlight' : ''));
+    if (pcLayout && typeof c.playedBy === 'number') {
+      // Solo PC: carta sfalsata e orientata verso chi l'ha calata.
+      const baseSeat = state.yourSeat !== null ? state.yourSeat : 0;
+      const rel = ((c.playedBy - baseSeat) % 4 + 4) % 4;
+      const tilt = idx % 2 ? 4 : -4;
+      const pose = [
+        `translateY(34px) rotate(${tilt}deg)`,
+        `translateX(40px) rotate(${-84 + tilt}deg)`,
+        `translateY(-34px) rotate(${180 + tilt}deg)`,
+        `translateX(-40px) rotate(${84 + tilt}deg)`,
+      ][rel];
+      img.style.transform = pose;
+    }
+    tc.append(img);
+  });
   // Mano propria
   const hand = document.getElementById('hand');
   hand.textContent = '';

@@ -170,7 +170,8 @@ function applyPlay(state, seat, cardId, captureIds) {
       state.scopaCards[team].push(v.card);
     }
   } else {
-    state.table.push(v.card);
+    // Origine della carta sul tavolo (solo grafica PC: sfalsata verso chi l'ha calata).
+    state.table.push({ ...v.card, playedBy: seat });
   }
   state.playSeq += 1;
   const event = {

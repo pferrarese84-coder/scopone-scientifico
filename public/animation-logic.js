@@ -236,7 +236,8 @@
     return {
       left: offsetX + point.x * scale,
       top: point.y === null ? null : offsetY + point.y * scale,
-      width: Math.min(30, Math.max(19, PILE_SOURCE_WIDTH * scale)),
+      // Tetto telefono 30; su schermi alti tipo PC mazzetto in misura anteprima.
+      width: Math.min(wrapHeight >= 700 ? 64 : 30, Math.max(19, PILE_SOURCE_WIDTH * scale)),
       scale,
     };
   }
